@@ -169,6 +169,30 @@ def generate_move_comment(m: MoveReview, is_last_book: bool = False) -> str:
 
 
 def select_key_moments(moves: list[MoveReview], max_moments: int = 8) -> list[KeyMoment]:
+    lead_changes: set[int] = set()
+    leader: Optional[str] = None
+    for m in moves:
+        ep_w = m.eval_after.ep_white
+        if ep_w >= 0.58:
+            if leader == "black":
+                lead_changes.add(m.ply)
+            leader = "white"
+        elif ep_w <= 0.42:
+            if leader == "white":
+                lead_changes.add(m.ply)
+            leader = "black"
+    decisive_ply: Optional[int] = None
+    if len(moves) >= 4:
+        final_ep_w = moves[-1].eval_after.ep_white
+        win_w = final_ep_w >= 0.85
+        win_b = final_ep_w <= 0.15
+        if win_w or win_b:
+            for m in reversed(moves):
+                if (m.eval_after.ep_white >= 0.85) if win_w else (m.eval_after.ep_white <= 0.15):
+                    decisive_ply = m.ply
+                else:
+                    break
+
     scored: list[tuple[float, MoveReview]] = []
     for m in moves:
         score = 0.0
@@ -184,6 +208,10 @@ def select_key_moments(moves: list[MoveReview], max_moments: int = 8) -> list[Ke
             score = 75.0 + m.ep_loss * 60.0
         elif m.classification == "mistake" and m.ep_loss >= 0.14 and not m.is_garbage_time:
             score = 45.0 + m.ep_loss * 40.0
+        if m.ply in lead_changes:
+            score += 15.0
+        if decisive_ply == m.ply:
+            score += 20.0
         if "checkmate" in m.motifs:
             score = max(score, 65.0)
         if score > 0:

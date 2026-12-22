@@ -15,6 +15,7 @@ export interface RawEngineLine {
   is_checkmate_terminal?: boolean;
   loser_is_white?: boolean;
   best_uci?: string | null;
+  first_depth_of_best?: Record<string, number>;
 }
 
 const DEPTH_RE = /\bdepth\s+(\d+)/;
@@ -216,6 +217,9 @@ export class StockfishWasmWorker {
 
     return new Promise<RawEngineLine[]>((resolve, reject) => {
       const byRank = new Map<number, RawEngineLine>();
+      // Track the earliest search depth at which each move first appears as rank-1 PV
+      // (Scid / Lucas Chess zero-cost "hard to find" difficulty signal).
+      const firstDepthOfBest: Record<string, number> = {};
       const sign = sideIsWhite ? 1 : -1;
       let done = false;
       let lastEmit = 0;
@@ -223,7 +227,7 @@ export class StockfishWasmWorker {
       const sortedLines = () =>
         Array.from(byRank.entries())
           .sort((a, b) => a[0] - b[0])
-          .map((e) => e[1]);
+          .map((e, i) => (i === 0 ? { ...e[1], first_depth_of_best: { ...firstDepthOfBest } } : e[1]));
 
       const finish = (err?: unknown) => {
         if (done) return;
@@ -260,17 +264,22 @@ export class StockfishWasmWorker {
           const dRaw = wdlM ? parseInt(wdlM[2], 10) : null;
           const lRaw = wdlM ? parseInt(wdlM[3], 10) : null;
 
+          const pvTokens = pvMatch[1].trim().split(/\s+/).filter(Boolean);
+          const lineDepth = parseInt(DEPTH_RE.exec(line)?.[1] || '0', 10);
+          if (rank === 1 && pvTokens[0] && lineDepth > 0 && firstDepthOfBest[pvTokens[0]] === undefined) {
+            firstDepthOfBest[pvTokens[0]] = lineDepth;
+          }
           byRank.set(rank, {
             cp: cpM ? parseInt(cpM[1], 10) * sign : null,
             mate: mateM ? parseInt(mateM[1], 10) * sign : null,
             wdl_w: wRaw !== null && lRaw !== null ? (sideIsWhite ? wRaw : lRaw) : null,
             wdl_d: dRaw,
             wdl_l: wRaw !== null && lRaw !== null ? (sideIsWhite ? lRaw : wRaw) : null,
-            depth: parseInt(DEPTH_RE.exec(line)?.[1] || '0', 10),
+            depth: lineDepth,
             seldepth: parseInt(SELDEPTH_RE.exec(line)?.[1] || '0', 10),
             nodes: parseInt(NODES_RE.exec(line)?.[1] || '0', 10),
             nps: parseInt(NPS_RE.exec(line)?.[1] || '0', 10),
-            pv_uci: pvMatch[1].trim().split(/\s+/).filter(Boolean),
+            pv_uci: pvTokens,
             source: 'stockfish',
           });
           if (opts.onUpdate) {

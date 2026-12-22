@@ -139,7 +139,64 @@ export function generateMoveComment(m: MoveReview, isLastBook = false): string {
   return `Blunder! ${m.san} swings the game heavily${mText ? ` (${mText})` : ''} (−${epLostPct} EP).${threatSan ? ` Refutation: ${threatSan}.` : ''}${bestSan && bestSan !== m.san ? ` ${bestSan} was needed instead.` : ''}${tNote}${nNote}`;
 }
 
+export interface CoachArrowShape {
+  orig: string;
+  dest?: string;
+  brush: 'green' | 'red' | 'yellow' | 'blue';
+}
+
+/** 4-color Chess.com Game Review arrow spec: green=better/best, red=threat/error, yellow=idea/motif, blue=opponent plan. */
+export function buildCoachShapes(m: MoveReview): CoachArrowShape[] {
+  const shapes: CoachArrowShape[] = [];
+  if (m.best_move_uci && m.best_move_uci.length >= 4 && m.best_move_uci !== m.uci) {
+    shapes.push({ orig: m.best_move_uci.slice(0, 2), dest: m.best_move_uci.slice(2, 4), brush: 'green' });
+  }
+  if (m.threat_uci && m.threat_uci.length >= 4 && ['inaccuracy', 'mistake', 'miss', 'blunder', 'tricky'].includes(m.classification)) {
+    shapes.push({ orig: m.threat_uci.slice(0, 2), dest: m.threat_uci.slice(2, 4), brush: 'red' });
+  }
+  // Opponent plan follow-up (2nd ply of opponent refutation / best line) in blue
+  const follow = m.top_pvs?.[0]?.pv_uci?.[1];
+  if (follow && follow.length >= 4 && m.best_move_uci !== m.uci && ['mistake', 'blunder', 'miss'].includes(m.classification)) {
+    shapes.push({ orig: follow.slice(0, 2), dest: follow.slice(2, 4), brush: 'blue' });
+  }
+  // Highlight tactical target square / sacrificed piece in yellow/orange
+  if (m.sacrifice?.square) {
+    shapes.push({ orig: m.sacrifice.square, brush: 'yellow' });
+  } else if (m.motifs.some((t) => ['fork', 'pin', 'skewer', 'double_check', 'discovered_check'].includes(t))) {
+    shapes.push({ orig: m.to_sq, brush: 'yellow' });
+  }
+  return shapes;
+}
+
 export function selectKeyMoments(moves: MoveReview[], maxMoments = 8): KeyMoment[] {
+  // Identify lead-change plies (hysteresis 0.42 <-> 0.58) & decisive ply (stays >= 0.85 to end)
+  const leadChanges = new Set<number>();
+  let leader: 'white' | 'black' | null = null;
+  for (const m of moves) {
+    const epW = m.eval_after.ep_white;
+    if (epW >= 0.58) {
+      if (leader === 'black') leadChanges.add(m.ply);
+      leader = 'white';
+    } else if (epW <= 0.42) {
+      if (leader === 'white') leadChanges.add(m.ply);
+      leader = 'black';
+    }
+  }
+  let decisivePly: number | null = null;
+  if (moves.length >= 4) {
+    const finalEpW = moves[moves.length - 1].eval_after.ep_white;
+    const winnerIsWhite = finalEpW >= 0.85;
+    const winnerIsBlack = finalEpW <= 0.15;
+    if (winnerIsWhite || winnerIsBlack) {
+      for (let i = moves.length - 1; i >= 0; i--) {
+        const epW = moves[i].eval_after.ep_white;
+        const ok = winnerIsWhite ? epW >= 0.85 : epW <= 0.15;
+        if (ok) decisivePly = moves[i].ply;
+        else break;
+      }
+    }
+  }
+
   const scored: Array<{ score: number; m: MoveReview }> = [];
   for (const m of moves) {
     let score = 0;
@@ -149,6 +206,8 @@ export function selectKeyMoments(moves: MoveReview[], maxMoments = 8): KeyMoment
     else if (m.classification === 'miss' && !m.is_garbage_time) score = 78 + m.ep_loss * 50;
     else if (m.classification === 'blunder' && !m.is_garbage_time) score = 75 + m.ep_loss * 60;
     else if (m.classification === 'mistake' && m.ep_loss >= 0.14 && !m.is_garbage_time) score = 45 + m.ep_loss * 40;
+    if (leadChanges.has(m.ply)) score += 15;
+    if (decisivePly === m.ply) score += 20;
     if (m.motifs.includes('checkmate')) score = Math.max(score, 65);
     if (score > 0) scored.push({ score, m });
   }

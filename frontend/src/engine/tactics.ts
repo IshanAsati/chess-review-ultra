@@ -318,8 +318,26 @@ export function extractTacticalMotifs(fenBefore: string, uci: string): string[] 
 
   if (ch.inCheck()) {
     const oppKing = findKingSq(ch, opp);
-    const directCheck = oppKing ? getPseudoAttackedSquares(ch, to).includes(oppKing) : false;
-    motifs.push(directCheck ? 'check' : 'discovered_check');
+    if (oppKing) {
+      let checkerCount = 0;
+      let directCheck = false;
+      const b = ch.board();
+      for (let r = 0; r < 8; r++) {
+        for (let f = 0; f < 8; f++) {
+          const p = b[r][f];
+          if (!p || p.color !== mover) continue;
+          if (getPseudoAttackedSquares(ch, p.square).includes(oppKing)) {
+            checkerCount++;
+            if (p.square === to) directCheck = true;
+          }
+        }
+      }
+      if (checkerCount >= 2) motifs.push('double_check');
+      else if (directCheck) motifs.push('check');
+      else motifs.push('discovered_check');
+    } else {
+      motifs.push('check');
+    }
   }
 
   // Fork
@@ -339,6 +357,56 @@ export function extractTacticalMotifs(fenBefore: string, uci: string): string[] 
     }
     if (targets.length >= 2 && (targets.includes('king') || targets.includes('queen') || targets.includes('rook'))) {
       motifs.push('fork');
+    }
+  }
+
+  // Pin: enemy non-pawn/non-king piece newly pinned to enemy king along an attack ray
+  const oppK = findKingSq(ch, opp);
+  if (oppK) {
+    const prevBoard = new Chess(fenBefore);
+    const isSqPinned = (boardObj: Chess, sq: Square, targetColor: Color, kingSq: Square): boolean => {
+      const [kf, kr] = sqCoords(kingSq);
+      const [sf, sr] = sqCoords(sq);
+      const df = sf - kf;
+      const dr = sr - kr;
+      if (df !== 0 && dr !== 0 && Math.abs(df) !== Math.abs(dr)) return false;
+      const stepF = Math.sign(df);
+      const stepR = Math.sign(dr);
+      // Between king and piece must be empty
+      let cf = kf + stepF;
+      let cr = kr + stepR;
+      while (cf !== sf || cr !== sr) {
+        if (boardObj.get(coordsToSq(cf, cr)!)) return false;
+        cf += stepF;
+        cr += stepR;
+      }
+      // Behind piece along same ray must be an enemy slider matching direction
+      cf = sf + stepF;
+      cr = sr + stepR;
+      const enemyColor: Color = targetColor === 'w' ? 'b' : 'w';
+      const isDiag = stepF !== 0 && stepR !== 0;
+      while (cf >= 0 && cf < 8 && cr >= 0 && cr < 8) {
+        const hit = boardObj.get(coordsToSq(cf, cr)!);
+        if (hit) {
+          if (hit.color !== enemyColor) return false;
+          if (hit.type === 'q') return true;
+          return isDiag ? hit.type === 'b' : hit.type === 'r';
+        }
+        cf += stepF;
+        cr += stepR;
+      }
+      return false;
+    };
+    const bAfter = ch.board();
+    outerPin: for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const p = bAfter[r][f];
+        if (!p || p.color !== opp || p.type === 'k' || p.type === 'p') continue;
+        if (isSqPinned(ch, p.square, opp, oppK) && !isSqPinned(prevBoard, p.square, opp, oppK)) {
+          motifs.push('pin');
+          break outerPin;
+        }
+      }
     }
   }
 
@@ -383,4 +451,110 @@ export function extractTacticalMotifs(fenBefore: string, uci: string): string[] 
   }
 
   return motifs;
+}
+
+/** True when the move captures an undefended ("free") non-pawn piece or loses nothing via SEE. */
+export function isFreeMaterialCapture(fenBefore: string, uci: string): boolean {
+  const ch = new Chess(fenBefore);
+  const to = uci.slice(2, 4) as Square;
+  const victim = ch.get(to);
+  if (!victim || victim.color === ch.turn()) return false;
+  if (PIECE_VALUES[victim.type] < 3) return false;
+  // Undefended hanging piece captured by any piece -> free material
+  const opp: Color = ch.turn() === 'w' ? 'b' : 'w';
+  return !ch.isAttacked(to, opp);
+}
+
+/** Conservative check: moved piece had zero safe legal squares before the move (already trapped). */
+export function wasPieceAlreadyTrapped(fenBefore: string, fromSq: string): boolean {
+  const ch = new Chess(fenBefore);
+  const mover = ch.turn();
+  const opp: Color = mover === 'w' ? 'b' : 'w';
+  const piece = ch.get(fromSq as Square);
+  if (!piece || piece.color !== mover || piece.type === 'p' || piece.type === 'k') return false;
+  if (!ch.isAttacked(fromSq as Square, opp)) return false;
+  const moves = ch.moves({ square: fromSq as Square, verbose: true });
+  for (const mv of moves) {
+    const test = new Chess(fenBefore);
+    test.move(mv);
+    const see = staticExchangeEval(test.fen(), mv.to);
+    const capVal = mv.captured ? PIECE_VALUES[mv.captured] : 0;
+    if (see - capVal <= 0) return false; // had at least one safe escape!
+  }
+  return true;
+}
+
+/** True if accepting the sacrifice allows immediate mate-in-1 or wins less than offered (poisoned). */
+export function isPoisonedOffer(fenAfter: string, oppCaptureUci: string | null): boolean {
+  if (!oppCaptureUci || oppCaptureUci.length < 4) return false;
+  const ch = new Chess(fenAfter);
+  try {
+    const mv = ch.move({
+      from: oppCaptureUci.slice(0, 2),
+      to: oppCaptureUci.slice(2, 4),
+      promotion: oppCaptureUci[4] || undefined,
+    });
+    if (!mv) return false;
+    // Check if mover now has mate-in-1 after opponent grabs the piece
+    for (const reply of ch.moves({ verbose: true })) {
+      ch.move(reply);
+      const mated = ch.isCheckmate();
+      ch.undo();
+      if (mated) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/** Estimate material lost (in pawn units, mover POV) vs best line using static + PV endpoints. */
+export function estimateMaterialLostVsBest(
+  fenBefore: string,
+  playedUci: string,
+  bestPvUci?: string[],
+  playedPvUci?: string[]
+): number {
+  const chBefore = new Chess(fenBefore);
+  const mover: Color = chBefore.turn();
+  const sign = mover === 'w' ? 1 : -1;
+
+  const evalLineMat = (startFen: string, pv: string[]): number => {
+    const c = new Chess(startFen);
+    let lastMoverSq = -1;
+    let matAtMover = computeMaterialAndCaptures(startFen).materialDiffWhite * sign;
+    const maxPlies = Math.min(pv.length, 6);
+    for (let i = 0; i < maxPlies; i++) {
+      const u = pv[i];
+      if (!u || u.length < 4) break;
+      try {
+        const mv = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || undefined });
+        if (!mv) break;
+        // Stop reading on quiet position belonging to opponent (so opponent capture hasn't been left hanging!)
+        if (c.turn() !== mover && i >= 1) {
+          matAtMover = computeMaterialAndCaptures(c.fen()).materialDiffWhite * sign;
+          lastMoverSq = i;
+        }
+      } catch {
+        break;
+      }
+    }
+    if (lastMoverSq === -1) return computeMaterialAndCaptures(c.fen()).materialDiffWhite * sign;
+    return matAtMover;
+  };
+
+  // Immediate hanging / captured check after played move
+  const afterPlayed = new Chess(fenBefore);
+  try {
+    afterPlayed.move({ from: playedUci.slice(0, 2), to: playedUci.slice(2, 4), promotion: playedUci[4] || undefined });
+  } catch {
+    return 0;
+  }
+  const baseMat = computeMaterialAndCaptures(fenBefore).materialDiffWhite * sign;
+  const bestMat = bestPvUci && bestPvUci.length > 0 ? evalLineMat(fenBefore, bestPvUci) : baseMat;
+  const playedMat =
+    playedPvUci && playedPvUci.length > 0
+      ? evalLineMat(afterPlayed.fen(), playedPvUci)
+      : computeMaterialAndCaptures(afterPlayed.fen()).materialDiffWhite * sign;
+  return Math.max(0, Math.round((bestMat - playedMat) * 10) / 10);
 }

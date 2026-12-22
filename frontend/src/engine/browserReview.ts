@@ -34,7 +34,7 @@ import {
 import { getSharedLc0BrowserOracle, type BrowserNeuralInsight } from './lc0BrowserOracle';
 import { classifyGameBook, loadOpeningsBook } from './openings';
 import { StockfishWasmWorker, type RawEngineLine } from './stockfishWorker';
-import { computeMaterialAndCaptures, detectSacrificeOffer, extractTacticalMotifs } from './tactics';
+import { computeMaterialAndCaptures, detectSacrificeOffer, estimateMaterialLostVsBest, extractTacticalMotifs } from './tactics';
 
 const ALL_CLASSES = [
   'brilliant',
@@ -734,6 +734,13 @@ export async function runBrowserReview(
     const engDisagree = lc0EpW !== null ? Math.round(Math.abs(evalAfter.ep_white - lc0EpW) * 10000) / 10000 : null;
     const isFortress = Boolean(engDisagree !== null && engDisagree >= 0.18 && nAfter && nAfter.wdl_d >= 350);
 
+    const cpBeforeMover = evalBefore.cp !== null ? (color === 'white' ? evalBefore.cp : -evalBefore.cp) : null;
+    const firstDepthBest = beforeRaw.first_depth_of_best?.[movesUci[i]] ?? null;
+    const materialLost =
+      bestUci !== movesUci[i] && !isBook[i] && !forcedFlags[i]
+        ? estimateMaterialLostVsBest(fens[i], movesUci[i], beforeRaw.pv_uci, playedRaw.pv_uci)
+        : 0;
+
     const { cls, secondary, reason } = classifyMove({
       fenBefore: fens[i],
       playedUci: movesUci[i],
@@ -757,6 +764,10 @@ export async function runBrowserReview(
       oppBestPolicy: polOppBest,
       strictness: settings.strictness,
       moverRating,
+      phase: phases[i],
+      firstDepthBest,
+      materialLost,
+      cpBeforeMover,
     });
 
     const motifs = extractTacticalMotifs(fens[i], movesUci[i]);
@@ -833,6 +844,8 @@ export async function runBrowserReview(
       is_puzzle_candidate: false,
       coach_comment: '',
       verified_pass: nBefore ? 4 : verifiedPass[i],
+      first_depth_best: firstDepthBest,
+      material_lost: materialLost,
     };
     mr.coach_comment = generateMoveComment(mr, i === lastBookIdx);
     reviews.push(mr);
@@ -927,6 +940,13 @@ export function reclassifyReviewBrowser(
     const mateBM = evB.mate !== null ? (m.color === 'white' ? evB.mate : -evB.mate) : null;
     const mateAM = evA.mate !== null ? (m.color === 'white' ? evA.mate : -evA.mate) : null;
 
+    const cpBeforeMover = evB.cp !== null ? (m.color === 'white' ? evB.cp : -evB.cp) : null;
+    const matLost =
+      m.material_lost !== undefined
+        ? m.material_lost
+        : m.best_move_uci !== m.uci && !m.is_book && !m.is_forced
+        ? estimateMaterialLostVsBest(m.fen_before, m.uci, m.top_pvs?.[0]?.pv_uci, undefined)
+        : 0;
     const { cls, secondary, reason } = classifyMove({
       fenBefore: m.fen_before,
       playedUci: m.uci,
@@ -950,6 +970,10 @@ export function reclassifyReviewBrowser(
       oppBestPolicy: m.opp_best_policy,
       strictness,
       moverRating: moverR,
+      phase: m.phase,
+      firstDepthBest: m.first_depth_best,
+      materialLost: matLost,
+      cpBeforeMover,
     });
     const bType = classifyBlunderType({
       cls,

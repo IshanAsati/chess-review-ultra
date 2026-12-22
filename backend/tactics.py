@@ -231,6 +231,89 @@ def detect_sacrifice_offer(
     return candidates[0]
 
 
+def is_free_material_capture(board_before: chess.Board, move: chess.Move) -> bool:
+    """True when capturing an undefended non-pawn piece (free hanging material)."""
+    victim = board_before.piece_at(move.to_square)
+    if victim is None or victim.color == board_before.turn:
+        return False
+    if PIECE_VALUES[victim.piece_type] < 3:
+        return False
+    return not board_before.is_attacked_by(not board_before.turn, move.to_square)
+
+
+def was_piece_already_trapped(board_before: chess.Board, sq: chess.Square) -> bool:
+    """Conservative check: moved piece is attacked and has zero safe legal escapes."""
+    piece = board_before.piece_at(sq)
+    if piece is None or piece.color != board_before.turn or piece.piece_type in (chess.PAWN, chess.KING):
+        return False
+    if not board_before.is_attacked_by(not board_before.turn, sq):
+        return False
+    for mv in board_before.legal_moves:
+        if mv.from_square != sq:
+            continue
+        cap = board_before.piece_at(mv.to_square)
+        cap_val = PIECE_VALUES[cap.piece_type] if cap else (1 if board_before.is_en_passant(mv) else 0)
+        b_after = board_before.copy(stack=False)
+        b_after.push(mv)
+        if static_exchange_eval(b_after, mv.to_square) - cap_val <= 0:
+            return False
+    return True
+
+
+def is_poisoned_offer(board_after: chess.Board, opp_cap_uci: Optional[str]) -> bool:
+    if not opp_cap_uci:
+        return False
+    try:
+        mv = chess.Move.from_uci(opp_cap_uci)
+        if mv not in board_after.legal_moves:
+            return False
+        b = board_after.copy(stack=False)
+        b.push(mv)
+        for reply in b.legal_moves:
+            b.push(reply)
+            mated = b.is_checkmate()
+            b.pop()
+            if mated:
+                return True
+        return False
+    except Exception:
+        return False
+
+
+def estimate_material_lost_vs_best(
+    board_before: chess.Board,
+    played_move: chess.Move,
+    best_pv_uci: list[str],
+    played_pv_uci: list[str],
+) -> float:
+    mover = board_before.turn
+    sign = 1 if mover == chess.WHITE else -1
+
+    def _line_mat(start_b: chess.Board, pv: list[str]) -> float:
+        b = start_b.copy(stack=False)
+        mat_q = compute_material_and_captures(b)[0] * sign
+        found_q = False
+        for i, u in enumerate(pv[:6]):
+            try:
+                mv = chess.Move.from_uci(u)
+                if mv not in b.legal_moves:
+                    break
+                b.push(mv)
+                if b.turn != mover and i >= 1:
+                    mat_q = compute_material_and_captures(b)[0] * sign
+                    found_q = True
+            except Exception:
+                break
+        return mat_q if found_q else compute_material_and_captures(b)[0] * sign
+
+    base_mat = compute_material_and_captures(board_before)[0] * sign
+    best_mat = _line_mat(board_before, best_pv_uci) if best_pv_uci else base_mat
+    b_after = board_before.copy(stack=False)
+    b_after.push(played_move)
+    played_mat = _line_mat(b_after, played_pv_uci) if played_pv_uci else compute_material_and_captures(b_after)[0] * sign
+    return max(0.0, round(best_mat - played_mat, 1))
+
+
 def extract_tactical_motifs(board_before: chess.Board, move: chess.Move) -> list[str]:
     motifs: list[str] = []
     mover = board_before.turn

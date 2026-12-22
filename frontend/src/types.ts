@@ -141,6 +141,8 @@ export interface MoveReview {
   is_puzzle_candidate: boolean;
   coach_comment: string;
   verified_pass: number;
+  first_depth_best?: number | null;
+  material_lost?: number | null;
 }
 
 export interface PlayerPhaseStats {

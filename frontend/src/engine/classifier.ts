@@ -1,7 +1,8 @@
 // Classification V2 + ULTRA V3 waterfall & blunder taxonomy (browser-native TypeScript port).
 
-import type { MoveClass, PVLine, SacrificeInfo, Strictness } from '../types';
-import { isSimpleRecapture } from './tactics';
+import { Chess } from 'chess.js';
+import type { GamePhase, MoveClass, PVLine, SacrificeInfo, Strictness } from '../types';
+import { isFreeMaterialCapture, isPoisonedOffer, isSimpleRecapture, wasPieceAlreadyTrapped } from './tactics';
 
 export const EP_THRESHOLDS = {
   excellent_max: 0.02,
@@ -26,8 +27,13 @@ function brilliantParams(strictness: Strictness, moverRating: number) {
   return { maxEpLoss: 0.008, minEpAfter: 0.47, maxPv2Ep: 0.87, minAcceptEp: 0.47 };
 }
 
-function greatGap(strictness: Strictness): number {
-  return strictness === 'strict' ? 0.2 : strictness === 'generous' ? 0.13 : 0.16;
+function greatGap(strictness: Strictness, moverRating = 1500): number {
+  if (strictness === 'strict') return 0.2;
+  if (strictness === 'generous') return 0.12;
+  // Chess.com is slightly more generous with Great (!) for lower-rated players
+  if (moverRating < 1000) return 0.13;
+  if (moverRating < 1600) return 0.15;
+  return 0.16;
 }
 
 function trickyParams(strictness: Strictness) {
@@ -95,6 +101,10 @@ export function classifyMove(args: {
   oppBestPolicy?: number | null;
   strictness?: Strictness;
   moverRating?: number;
+  phase?: GamePhase;
+  firstDepthBest?: number | null;
+  materialLost?: number | null;
+  cpBeforeMover?: number | null;
 }): { cls: MoveClass; secondary: string[]; reason: string } {
   const strictness = args.strictness ?? 'chesscom';
   const moverRating = args.moverRating ?? 1500;
@@ -107,6 +117,9 @@ export function classifyMove(args: {
   if (args.sacrifice) secondary.push('piece_sacrifice');
   if (isTopMove && args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior < 0.18) {
     secondary.push('surprise_find');
+  }
+  if (isTopMove && args.firstDepthBest != null && args.firstDepthBest >= 7) {
+    secondary.push('deep_find');
   }
 
   if (args.isBook) return { cls: 'book', secondary, reason: 'Standard opening theory move.' };
@@ -124,18 +137,44 @@ export function classifyMove(args: {
   }
 
   const pvGap = pv2Ep !== null ? args.bestEpMover - pv2Ep : 0.0;
-  if (pvGap >= greatGap(strictness) && isTopMove) secondary.push('only_move');
+  const gGap = greatGap(strictness, moverRating);
+  if (pvGap >= gGap && isTopMove) secondary.push('only_move');
 
-  // 3. Brilliant (!!)
+  const chBefore = new Chess(args.fenBefore);
+  const inCheckBefore = chBefore.inCheck();
+  const isQueenPromo = args.playedUci.length >= 5 && args.playedUci[4].toLowerCase() === 'q';
+  const hadForcedMateBefore = args.mateBeforeMover !== null && args.mateBeforeMover > 0;
+  const alreadyGettingMated = args.mateBeforeMover !== null && args.mateBeforeMover < 0;
+
+  // 3. Brilliant (!!) — Verified Chess.com / WintrChess / Chessigma gates:
+  // not in check, not queen promotion, not already trapped, not poisoned, endgame must be only good move.
   const bp = brilliantParams(strictness, moverRating);
-  if (args.sacrifice && args.epLoss <= bp.maxEpLoss) {
+  if (args.sacrifice && !inCheckBefore && !isQueenPromo && args.epLoss <= bp.maxEpLoss) {
     const acceptOk = args.sacrifice.accept_ep_mover === null || args.sacrifice.accept_ep_mover >= bp.minAcceptEp;
     const notAlreadyCrushing =
       (pv2Ep === null && args.bestEpMover < 0.94) || (pv2Ep !== null && pv2Ep < bp.maxPv2Ep);
-    if (args.playedEpMover >= bp.minEpAfter && notAlreadyCrushing && acceptOk) {
+    const endgameOk = args.phase !== 'endgame' || pv2Ep === null || pvGap >= 0.08;
+    const trapped = wasPieceAlreadyTrapped(args.fenBefore, args.sacrifice.square) ||
+      wasPieceAlreadyTrapped(args.fenBefore, args.playedUci.slice(0, 2));
+    const poisoned = (() => {
+      try {
+        const after = new Chess(args.fenBefore);
+        after.move({
+          from: args.playedUci.slice(0, 2),
+          to: args.playedUci.slice(2, 4),
+          promotion: args.playedUci[4] || undefined,
+        });
+        return isPoisonedOffer(after.fen(), args.sacrifice!.opponent_capture_uci);
+      } catch {
+        return false;
+      }
+    })();
+    if (args.playedEpMover >= bp.minEpAfter && notAlreadyCrushing && acceptOk && endgameOk && !trapped && !poisoned) {
       const pNote =
         args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior < 0.28
           ? ` (Lc0 intuition: only ${Math.round(args.policyPrior * 100)}%!)`
+          : args.firstDepthBest != null && args.firstDepthBest >= 7
+          ? ` (hidden until depth ${args.firstDepthBest}!)`
           : '';
       return {
         cls: 'brilliant',
@@ -147,17 +186,21 @@ export function classifyMove(args: {
     }
   }
 
-  // 4. Great (!)
-  const gGap = greatGap(strictness);
+  // 4. Great (!) — Reject simple recaptures, free hanging captures, in-check escapes, queen promos & existing mates.
   const trivialRecap = isSimpleRecapture(args.fenBefore, args.playedUci, args.prevUci);
-  const tooObvious =
-    trivialRecap ||
-    (args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior >= 0.8 && pvGap < 0.3);
+  const freeCap = isFreeMaterialCapture(args.fenBefore, args.playedUci);
+  const obviousShallow =
+    args.policyPrior === null || args.policyPrior === undefined
+      ? args.firstDepthBest != null && args.firstDepthBest <= 2 && pvGap < 0.25
+      : args.policyPrior >= 0.8 && pvGap < 0.3;
+  const tooObvious = trivialRecap || freeCap || inCheckBefore || isQueenPromo || hadForcedMateBefore || obviousShallow;
   if (isTopMove && !tooObvious && pv2Ep !== null) {
     if (pvGap >= gGap && args.playedEpMover >= 0.3 && pv2Ep < 0.85) {
       const pNote =
         args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior < 0.22
           ? ` Only ${Math.round(args.policyPrior * 100)}% intuition!`
+          : args.firstDepthBest != null && args.firstDepthBest >= 6
+          ? ` Surfaced at depth ${args.firstDepthBest}!`
           : '';
       return {
         cls: 'great',
@@ -185,8 +228,13 @@ export function classifyMove(args: {
     }
   }
 
-  // 5. Best
+  // 5. Best (including delayed mate when still forcing mate!)
   if (isTopMove) return { cls: 'best', secondary, reason: "Engine's top choice in this position." };
+  const stillForcedMate =
+    hadForcedMateBefore && args.mateAfterMover !== null && args.mateAfterMover > 0;
+  if (stillForcedMate) {
+    return { cls: 'good', secondary, reason: `Maintains forced checkmate (M+${args.mateAfterMover}).` };
+  }
 
   // 6. Tricky (!?)
   const tp = trickyParams(strictness);
@@ -199,6 +247,7 @@ export function classifyMove(args: {
     args.oppBestPolicy !== undefined &&
     args.oppBestPolicy <= tp.oppHardP;
   if (
+    !trivialRecap &&
     args.epLoss >= 0.015 &&
     args.epLoss <= tp.maxEpLoss &&
     args.playedEpMover >= tp.minEpAfter &&
@@ -206,7 +255,13 @@ export function classifyMove(args: {
     (narrowTrap || neuralHard || (args.sacrifice !== null && args.epLoss <= 0.1))
   ) {
     secondary.push('trap');
-    if (args.oppBestPolicy !== null && args.oppBestPolicy !== undefined && args.oppGapAfter !== null && args.oppGapAfter !== undefined && args.oppBestPolicy <= tp.oppHardP) {
+    if (
+      args.oppBestPolicy !== null &&
+      args.oppBestPolicy !== undefined &&
+      args.oppGapAfter !== null &&
+      args.oppGapAfter !== undefined &&
+      args.oppBestPolicy <= tp.oppHardP
+    ) {
       return {
         cls: 'tricky',
         secondary,
@@ -227,38 +282,35 @@ export function classifyMove(args: {
     };
   }
 
-  const droppedMate =
-    args.mateBeforeMover !== null &&
-    args.mateBeforeMover > 0 &&
-    (args.mateAfterMover === null || args.mateAfterMover <= 0);
-  const allowedMate =
-    (args.mateBeforeMover === null || args.mateBeforeMover > -1) &&
-    args.mateAfterMover !== null &&
-    args.mateAfterMover < 0;
+  const droppedMate = hadForcedMateBefore && (args.mateAfterMover === null || args.mateAfterMover <= 0);
+  const allowedMate = !alreadyGettingMated && args.mateAfterMover !== null && args.mateAfterMover < 0;
 
-  // 7. Miss
+  // 7. Miss (tightened to Chess.com V2: missed mate OR failing to punish an opponent's error)
   if (args.epLoss >= EP_THRESHOLDS.inaccuracy_max) {
-    const hadOppGift = args.prevWasOppError && args.prevEpLoss >= 0.1;
-    const hadBigWin = args.bestEpMover >= 0.78;
+    const hadOppGift = args.prevWasOppError && args.prevEpLoss >= 0.1 && args.bestEpMover >= 0.7;
     const didntCollapse =
-      (args.epBeforeOppMoverPov === null || args.playedEpMover >= args.epBeforeOppMoverPov - 0.1) && !allowedMate;
+      (args.epBeforeOppMoverPov === null || args.playedEpMover >= args.epBeforeOppMoverPov - 0.12) && !allowedMate;
     if (droppedMate && !allowedMate && args.playedEpMover >= 0.5) {
       secondary.push('missed_mate');
       return { cls: 'miss', secondary, reason: `Missed a forced checkmate (M+${args.mateBeforeMover}).` };
     }
-    if ((hadOppGift || hadBigWin) && didntCollapse && args.epLoss >= 0.14) {
+    if (hadOppGift && didntCollapse && args.epLoss >= 0.12) {
       return {
         cls: 'miss',
         secondary,
-        reason: hadOppGift
-          ? `Missed a chance to punish opponent's error (${(args.epLoss * 100).toFixed(1)} EP left on board).`
-          : `Missed a winning opportunity (${(args.epLoss * 100).toFixed(1)} EP lost without collapsing).`,
+        reason: `Missed a chance to punish opponent's error (${(args.epLoss * 100).toFixed(1)} EP left on board).`,
       };
     }
   }
 
-  // 8. Allowed mate -> Blunder
-  if (allowedMate && args.epLoss >= 0.15) {
+  // 8. Forced mate allowed — Lichess-calibrated severity when already lost!
+  if (allowedMate && args.epLoss >= 0.1) {
+    if (args.cpBeforeMover != null && args.cpBeforeMover <= -999) {
+      return { cls: 'inaccuracy', secondary, reason: `Checkmate is now unavoidable (already lost before move).` };
+    }
+    if (args.cpBeforeMover != null && args.cpBeforeMover <= -700) {
+      return { cls: 'mistake', secondary, reason: `Allowed a forced checkmate (M-${Math.abs(args.mateAfterMover!)}) from a badly lost position.` };
+    }
     secondary.push('allowed_mate');
     return { cls: 'blunder', secondary, reason: `Allowed a forced checkmate (M-${Math.abs(args.mateAfterMover!)}).` };
   }
@@ -274,6 +326,14 @@ export function classifyMove(args: {
   }
   if (args.epLoss <= EP_THRESHOLDS.mistake_max) {
     return { cls: 'mistake', secondary, reason: `Mistake that worsens your chances (${(args.epLoss * 100).toFixed(1)} EP lost).` };
+  }
+  // 9. Chess.com V2 Blunder gate: must lose material (>= 1 pawn) or allow mate when real material delta is known.
+  if (args.materialLost !== undefined && args.materialLost !== null && args.materialLost < 1 && !allowedMate && !droppedMate) {
+    return {
+      cls: 'mistake',
+      secondary,
+      reason: `Severe positional mistake (${(args.epLoss * 100).toFixed(1)} EP lost without immediate material drop).`,
+    };
   }
   return { cls: 'blunder', secondary, reason: `Major blunder causing a massive swing (${(args.epLoss * 100).toFixed(1)} EP lost).` };
 }

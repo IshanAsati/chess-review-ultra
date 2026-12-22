@@ -203,7 +203,7 @@ Verified directly in codebase (`C:\Users\Ishan\.gemini\antigravity\scratch\chess
 - **Course Deviation Check in Game Review:** flags the exact first move you deviated from your active repertoire/course!
 
 **Tasks:**
-- [ ] **Add Course / Repertoire Deviation Check inside Game Review (`App.tsx` / `ReviewSummaryPanel.tsx`):** compare every reviewed game against the user's selected/active repertoire transposition map (`buildRepertoireTranspositionMap` from `srs.ts`!) and show *"Left your Caro-Kann repertoire on move 6 (played 6. Be2 instead of 6. Bg5)"* + 1-click **"Practice Move"**!
+- [x] **Add Course / Repertoire Deviation Check inside Game Review (`App.tsx`):** compares reviewed games against loaded/custom repertoires via `buildRepertoireTranspositionMap` and flags exact move + expected reply + 1-click Jump/Train link.
 - [ ] **Add Opening Stats Table** (`You Played As`, `Games`, `Win %`, `Opening-Phase Accuracy`) computed over local IndexedDB reviews + fetched Chess.com/Lichess archives.
 - [ ] **Add `topGames=5` to `fetchLichessExplorer`** (`explorerAndGaps.ts`) so users can click & inspect real grandmaster games from any repertoire position.
 - [ ] **Add Opening Traps & Gambits Pack** (CC0/Lichess open studies: *Fried Liver, Stafford, Englund, Legal's Mate, Noah's Ark, Elephant/Lasker Traps*).
@@ -251,7 +251,7 @@ Verified directly in codebase (`C:\Users\Ishan\.gemini\antigravity\scratch\chess
 - **Awards** (replacing Achievements): colored unlocked badges vs grey locked badges with milestones.
 
 **Tasks:**
-- [ ] **Add Clickable/Hoverable Keyword Visual Explanations** in Game Review coach bubble (click `fork`, `hanging piece`, `threat`, `checkmate`, `best` → highlights exact squares/arrows on board!).
+- [x] **Add Clickable 4-Color Coach Arrow Explanations** in Game Review coach bubble (`Show Threat` red, `Show Idea` yellow/orange, `Show Plan` blue, `Best` green + 4-way **Review Arrow Mode** selector in `SettingsModal.tsx`!).
 - [ ] **Build Local 5-Category `Skills` Progression System** (`Fundamentals`/`Openings`/`Tactics`/`Strategy`/`Endgame`), `+N` pending points chip on Review Highlights, sequential unlock cards with mini-board example, toggleable in Settings.
 - [ ] **Add 1-click Review → Train links:** `"Practice this Opening"`, `"Drill Similar Motif"`, `"Practice Endgame (TB7)"`, `"Add to Collection"`.
 - [ ] **Fix `My Mistakes` in `TrainView.tsx`:**
@@ -259,7 +259,7 @@ Verified directly in codebase (`C:\Users\Ishan\.gemini\antigravity\scratch\chess
   - Remove the `summaries.slice(0, 20)` cap; add filters by `classification`, `phase`, and `Unsolved Only`.
   - Persist solved/mastered status so conquered blunders graduate out.
 - [ ] **Add Unified Daily Streak (2-day grace period) + 12-week heatmap + Local Awards tab** (colored vs locked badges).
-- [ ] **Add `Show Time Spent On Move`** toggle in Game Review move list/coach panel (when PGN `%clk` is present).
+- [x] **Add `Show Time Spent On Move`** toggle in Game Review (`SettingsModal.tsx`).
 
 ---
 

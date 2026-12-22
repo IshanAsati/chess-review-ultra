@@ -64,7 +64,12 @@ from .models import (
 )
 from .lc0_oracle import Lc0NeuralOracle, NeuralPositionInsight
 from .openings import OpeningBook
-from .tactics import compute_material_and_captures, detect_sacrifice_offer, extract_tactical_motifs
+from .tactics import (
+    compute_material_and_captures,
+    detect_sacrifice_offer,
+    estimate_material_lost_vs_best,
+    extract_tactical_motifs,
+)
 
 CLOCK_RE = re.compile(r"\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]")
 ALL_CLASSES = [
@@ -1189,6 +1194,17 @@ def _assemble_review(
             and n_after.wdl_d >= 350
         )
 
+        cp_before_m = (eval_before.cp if color == "white" else -eval_before.cp) if eval_before.cp is not None else None
+        mat_lost = (
+            estimate_material_lost_vs_best(
+                board_before,
+                move,
+                list(before_raw.get("pv_uci") or []),
+                list(played_raw.get("pv_uci") or []),
+            )
+            if (best_uci != move.uci() and not is_book_list[i] and not forced_flags[i])
+            else 0.0
+        )
         cls, secondary, reason = classify_move(
             board_before=board_before,
             move=move,
@@ -1211,6 +1227,9 @@ def _assemble_review(
             opp_best_policy=pol_opp_best,
             strictness=settings.strictness,
             mover_rating=mover_rating,
+            phase=phases[i],
+            material_lost=mat_lost,
+            cp_before_mover=cp_before_m,
         )
 
         motifs = extract_tactical_motifs(board_before, move)
@@ -1398,6 +1417,12 @@ def reclassify_review(
         mate_b_m = (ev_b.mate if m.color == "white" else -ev_b.mate) if ev_b.mate is not None else None
         mate_a_m = (ev_a.mate if m.color == "white" else -ev_a.mate) if ev_a.mate is not None else None
 
+        cp_before_m = (ev_b.cp if m.color == "white" else -ev_b.cp) if ev_b.cp is not None else None
+        mat_lost = (
+            estimate_material_lost_vs_best(b_before, mv, m.top_pvs[0].pv_uci if m.top_pvs else [], [])
+            if (m.best_move_uci != m.uci and not m.is_book and not m.is_forced)
+            else 0.0
+        )
         cls, secondary, reason = classify_move(
             board_before=b_before,
             move=mv,
@@ -1420,6 +1445,9 @@ def reclassify_review(
             opp_best_policy=m.opp_best_policy,
             strictness=strictness,
             mover_rating=mover_r,
+            phase=m.phase,
+            material_lost=mat_lost,
+            cp_before_mover=cp_before_m,
         )
         b_type = classify_blunder_type(
             cls=cls,

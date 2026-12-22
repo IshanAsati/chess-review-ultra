@@ -2,6 +2,8 @@ import React from 'react';
 import { Keyboard, Settings2, Volume2, VolumeX, X } from 'lucide-react';
 import { BOARD_THEMES, type BoardTheme } from '../types';
 
+export type ReviewArrowMode = 'both' | 'coach' | 'best' | 'off';
+
 export interface UserPrefs {
   theme: BoardTheme;
   muted: boolean;
@@ -10,6 +12,8 @@ export interface UserPrefs {
   showDests: boolean;
   fastAnim: boolean;
   showArrowsDefault: boolean;
+  arrowMode?: ReviewArrowMode;
+  showTimeSpent?: boolean;
 }
 
 interface Props {
@@ -116,6 +120,29 @@ export const SettingsModal: React.FC<Props> = ({ open, onClose, prefs, onUpdate 
                 type="checkbox"
                 checked={prefs.fastAnim}
                 onChange={(e) => onUpdate({ fastAnim: e.target.checked })}
+              />
+            </label>
+
+            <div className="pref-item">
+              <span>Review Arrow Mode</span>
+              <select
+                className="compact-select"
+                value={prefs.arrowMode ?? 'both'}
+                onChange={(e) => onUpdate({ arrowMode: e.target.value as ReviewArrowMode })}
+              >
+                <option value="both">Coach Arrows + Best Move</option>
+                <option value="coach">Coach Arrows Only</option>
+                <option value="best">Best Move Only</option>
+                <option value="off">Off</option>
+              </select>
+            </div>
+
+            <label className="pref-toggle">
+              <span>Show Time Spent On Move</span>
+              <input
+                type="checkbox"
+                checked={prefs.showTimeSpent ?? true}
+                onChange={(e) => onUpdate({ showTimeSpent: e.target.checked })}
               />
             </label>
           </div>

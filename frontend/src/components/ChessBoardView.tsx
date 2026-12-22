@@ -27,6 +27,7 @@ interface Props {
   onUserMove?: (from: string, to: string, isPromo?: boolean) => void;
   showArrows?: boolean;
   showThreat?: boolean;
+  extraShapes?: Array<{ orig: string; dest?: string; brush: 'green' | 'red' | 'yellow' | 'blue' }>;
   showCoords?: boolean;
   showDests?: boolean;
   animDurationMs?: number;
@@ -77,6 +78,7 @@ export const ChessBoardView: React.FC<Props> = ({
   onUserMove,
   showArrows = true,
   showThreat = true,
+  extraShapes,
   showCoords = true,
   showDests = true,
   animDurationMs = 135,
@@ -158,11 +160,30 @@ export const ChessBoardView: React.FC<Props> = ({
     if (!api) return;
     const shapes: DrawShape[] = [];
     if (showArrows) {
-      if (bestArrow) {
-        if (bestArrow[0] === bestArrow[1]) shapes.push({ orig: bestArrow[0] as Key, brush: 'yellow' });
-        else shapes.push({ orig: bestArrow[0] as Key, dest: bestArrow[1] as Key, brush: 'green' });
+      if (extraShapes && extraShapes.length > 0) {
+        for (const es of extraShapes) {
+          if (es.dest && es.dest !== es.orig) {
+            shapes.push({ orig: es.orig as Key, dest: es.dest as Key, brush: es.brush });
+          } else {
+            shapes.push({ orig: es.orig as Key, brush: es.brush });
+          }
+        }
       }
-      if (showThreat && threatArrow) shapes.push({ orig: threatArrow[0] as Key, dest: threatArrow[1] as Key, brush: 'red' });
+      if (bestArrow) {
+        const dupBest = extraShapes?.some(
+          (es) => es.brush === 'green' && es.orig === bestArrow[0] && es.dest === bestArrow[1]
+        );
+        if (!dupBest) {
+          if (bestArrow[0] === bestArrow[1]) shapes.push({ orig: bestArrow[0] as Key, brush: 'yellow' });
+          else shapes.push({ orig: bestArrow[0] as Key, dest: bestArrow[1] as Key, brush: 'green' });
+        }
+      }
+      if (showThreat && threatArrow) {
+        const dupThreat = extraShapes?.some(
+          (es) => es.brush === 'red' && es.orig === threatArrow[0] && es.dest === threatArrow[1]
+        );
+        if (!dupThreat) shapes.push({ orig: threatArrow[0] as Key, dest: threatArrow[1] as Key, brush: 'red' });
+      }
     }
     const isMyTurn = !playerColor || playerColor === turnColor;
     const movableColor = interactive && isMyTurn ? (playerColor ?? turnColor) : allowPremove ? playerColor : undefined;
@@ -194,7 +215,7 @@ export const ChessBoardView: React.FC<Props> = ({
       drawable: { autoShapes: shapes },
     });
     api.setAutoShapes(shapes);
-  }, [fen, orientation, turnColor, inCheck, lastMove, bestArrow, threatArrow, interactive, playerColor, allowPremove, showArrows, showThreat, showCoords, showDests, animDurationMs, snapKey]);
+  }, [fen, orientation, turnColor, inCheck, lastMove, bestArrow, threatArrow, extraShapes, interactive, playerColor, allowPremove, showArrows, showThreat, showCoords, showDests, animDurationMs, snapKey]);
 
   useEffect(() => {
     if (clearShapesKey > 0 && cgRef.current) {

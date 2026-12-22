@@ -8,7 +8,7 @@ import chess
 
 from .config import EP_THRESHOLDS
 from .models import MoveClass, PVLine, SacrificeInfo, Strictness
-from .tactics import is_simple_recapture
+from .tactics import is_free_material_capture, is_poisoned_offer, is_simple_recapture, was_piece_already_trapped
 
 
 def _brilliant_params(strictness: Strictness, mover_rating: int) -> dict[str, float]:
@@ -23,8 +23,16 @@ def _brilliant_params(strictness: Strictness, mover_rating: int) -> dict[str, fl
     return {"max_ep_loss": 0.008, "min_ep_after": 0.47, "max_pv2_ep": 0.87, "min_accept_ep": 0.47}
 
 
-def _great_gap(strictness: Strictness) -> float:
-    return 0.20 if strictness == "strict" else (0.13 if strictness == "generous" else 0.16)
+def _great_gap(strictness: Strictness, mover_rating: int = 1500) -> float:
+    if strictness == "strict":
+        return 0.20
+    if strictness == "generous":
+        return 0.12
+    if mover_rating < 1000:
+        return 0.13
+    if mover_rating < 1600:
+        return 0.15
+    return 0.16
 
 
 def _tricky_params(strictness: Strictness) -> dict[str, float]:
@@ -95,6 +103,10 @@ def classify_move(
     opp_best_policy: Optional[float] = None,
     strictness: Strictness = "chesscom",
     mover_rating: int = 1500,
+    phase: Optional[str] = None,
+    first_depth_best: Optional[int] = None,
+    material_lost: Optional[float] = None,
+    cp_before_mover: Optional[int] = None,
 ) -> tuple[MoveClass, list[str], str]:
     secondary: list[str] = []
     played_uci = move.uci()
@@ -106,6 +118,8 @@ def classify_move(
         secondary.append("piece_sacrifice")
     if is_top_move and policy_prior is not None and policy_prior < 0.18:
         secondary.append("surprise_find")
+    if is_top_move and first_depth_best is not None and first_depth_best >= 7:
+        secondary.append("deep_find")
 
     # 1. Book
     if is_book:
@@ -125,40 +139,67 @@ def classify_move(
             pv2_ep = top_pvs[1].ep_mover
 
     pv_gap = (best_ep_mover - pv2_ep) if pv2_ep is not None else 0.0
-    if pv_gap >= _great_gap(strictness) and is_top_move:
+    great_gap = _great_gap(strictness, mover_rating)
+    if pv_gap >= great_gap and is_top_move:
         secondary.append("only_move")
 
-    # 3. Brilliant (!!) — Good piece sacrifice, not bad after, not already crushing
+    in_check_before = board_before.is_check()
+    is_queen_promo = move.promotion == chess.QUEEN
+    had_forced_mate_before = mate_before_mover is not None and mate_before_mover > 0
+    already_getting_mated = mate_before_mover is not None and mate_before_mover < 0
+
+    # 3. Brilliant (!!) — Good piece sacrifice, not in check, not queen promo, not trapped/poisoned, endgame only-move
     bp = _brilliant_params(strictness, mover_rating)
-    if sacrifice is not None and ep_loss <= bp["max_ep_loss"]:
+    if sacrifice is not None and not in_check_before and not is_queen_promo and ep_loss <= bp["max_ep_loss"]:
         accept_ok = sacrifice.accept_ep_mover is None or sacrifice.accept_ep_mover >= bp["min_accept_ep"]
         not_already_crushing = (pv2_ep is None and best_ep_mover < 0.94) or (pv2_ep is not None and pv2_ep < bp["max_pv2_ep"])
-        if played_ep_mover >= bp["min_ep_after"] and not_already_crushing and accept_ok:
-            p_note = f" (Lc0 intuition: only {policy_prior*100:.0f}%!)" if policy_prior is not None and policy_prior < 0.28 else ""
+        endgame_ok = phase != "endgame" or pv2_ep is None or pv_gap >= 0.08
+        sac_sq = chess.parse_square(sacrifice.square) if sacrifice.square else move.from_square
+        trapped = was_piece_already_trapped(board_before, sac_sq) or was_piece_already_trapped(board_before, move.from_square)
+        b_after_tmp = board_before.copy(stack=False)
+        b_after_tmp.push(move)
+        poisoned = is_poisoned_offer(b_after_tmp, sacrifice.opponent_capture_uci)
+        if played_ep_mover >= bp["min_ep_after"] and not_already_crushing and accept_ok and endgame_ok and not trapped and not poisoned:
+            p_note = (
+                f" (Lc0 intuition: only {policy_prior*100:.0f}%!)"
+                if policy_prior is not None and policy_prior < 0.28
+                else (f" (hidden until depth {first_depth_best}!)" if first_depth_best is not None and first_depth_best >= 7 else "")
+            )
             return (
                 "brilliant",
                 secondary,
                 f"Brilliant piece sacrifice: {sacrifice.reason}. Position stays strong ({played_ep_mover*100:.0f}% EP).{p_note}",
             )
 
-    # 4. Great (!) — Critical only-move / turnaround, filtered against obvious high-policy recaptures
-    great_gap = _great_gap(strictness)
+    # 4. Great (!) — Reject recaptures, free hanging captures, in-check escapes, queen promos & existing mates
     trivial_recapture = is_simple_recapture(board_before, move, prev_move)
-    too_obvious = trivial_recapture or (policy_prior is not None and policy_prior >= 0.80 and pv_gap < 0.30)
+    free_cap = is_free_material_capture(board_before, move)
+    obvious_shallow = (
+        (first_depth_best is not None and first_depth_best <= 2 and pv_gap < 0.25)
+        if policy_prior is None
+        else (policy_prior >= 0.80 and pv_gap < 0.30)
+    )
+    too_obvious = trivial_recapture or free_cap or in_check_before or is_queen_promo or had_forced_mate_before or obvious_shallow
     if is_top_move and not too_obvious and pv2_ep is not None:
         if pv_gap >= great_gap and played_ep_mover >= 0.30 and pv2_ep < 0.85:
-            p_note = f" Only {policy_prior*100:.0f}% intuition!" if policy_prior is not None and policy_prior < 0.22 else ""
+            p_note = (
+                f" Only {policy_prior*100:.0f}% intuition!"
+                if policy_prior is not None and policy_prior < 0.22
+                else (f" Surfaced at depth {first_depth_best}!" if first_depth_best is not None and first_depth_best >= 6 else "")
+            )
             return "great", secondary, f"Only strong move — alternatives drop {pv_gap*100:.0f} EP.{p_note}"
         if prev_was_opp_error and ep_before_opp_mover_pov is not None and ep_before_opp_mover_pov <= 0.56 and played_ep_mover >= 0.72 and pv_gap >= 0.11:
             return "great", secondary, "Critical punishment that turned the game winning."
         if prev_was_opp_error and ep_before_opp_mover_pov is not None and ep_before_opp_mover_pov <= 0.32 and played_ep_mover >= 0.45 and pv_gap >= 0.11:
             return "great", secondary, "Crucial defensive save that salvaged equality."
 
-    # 5. Best (★)
+    # 5. Best (★) or delayed forced mate
     if is_top_move:
         return "best", secondary, "Engine's top choice in this position."
+    if had_forced_mate_before and mate_after_mover is not None and mate_after_mover > 0:
+        return "good", secondary, f"Maintains forced checkmate (M+{mate_after_mover})."
 
-    # 6. Tricky (!?) — Platinum Hybrid formula: objective concession + narrow refutation + low human opp policy!
+    # 6. Tricky (!?) — Platinum Hybrid formula
     tp = _tricky_params(strictness)
     narrow_trap = opp_gap_after is not None and opp_gap_after >= tp["min_opp_gap"]
     neural_hard_reply = (
@@ -168,7 +209,8 @@ def classify_move(
         and opp_best_policy <= tp["opp_hard_p"]
     )
     if (
-        0.015 <= ep_loss <= tp["max_ep_loss"]
+        not trivial_recapture
+        and 0.015 <= ep_loss <= tp["max_ep_loss"]
         and played_ep_mover >= tp["min_ep_after"]
         and best_ep_mover < 0.90
         and (narrow_trap or neural_hard_reply or (sacrifice is not None and ep_loss <= 0.10))
@@ -188,35 +230,32 @@ def classify_move(
             )
         return "tricky", secondary, f"Tricky sacrifice setting practical problems ({ep_loss*100:.1f} EP concession)."
 
-    dropped_forced_mate = mate_before_mover is not None and mate_before_mover > 0 and (
-        mate_after_mover is None or mate_after_mover <= 0
-    )
-    allowed_forced_mate = (mate_before_mover is None or mate_before_mover > -1) and (
-        mate_after_mover is not None and mate_after_mover < 0
-    )
+    dropped_forced_mate = had_forced_mate_before and (mate_after_mover is None or mate_after_mover <= 0)
+    allowed_forced_mate = (not already_getting_mated) and (mate_after_mover is not None and mate_after_mover < 0)
 
-    # 7. Miss (✕)
+    # 7. Miss (✕) — Chess.com V2: missed mate OR failed to punish opponent error
     if ep_loss >= EP_THRESHOLDS["inaccuracy_max"]:
-        had_opp_gift = prev_was_opp_error and prev_ep_loss >= 0.10
-        had_big_win = best_ep_mover >= 0.78
+        had_opp_gift = prev_was_opp_error and prev_ep_loss >= 0.10 and best_ep_mover >= 0.70
         didnt_self_collapse = (
-            (ep_before_opp_mover_pov is None or played_ep_mover >= ep_before_opp_mover_pov - 0.10)
+            (ep_before_opp_mover_pov is None or played_ep_mover >= ep_before_opp_mover_pov - 0.12)
             and not allowed_forced_mate
         )
         if dropped_forced_mate and not allowed_forced_mate and played_ep_mover >= 0.50:
             secondary.append("missed_mate")
             return "miss", secondary, f"Missed a forced checkmate (M+{mate_before_mover})."
-        if (had_opp_gift or had_big_win) and didnt_self_collapse and ep_loss >= 0.14:
-            if had_opp_gift:
-                return "miss", secondary, f"Missed a chance to punish opponent's error ({ep_loss*100:.1f} EP left on board)."
-            return "miss", secondary, f"Missed a winning opportunity ({ep_loss*100:.1f} EP lost without collapsing)."
+        if had_opp_gift and didnt_self_collapse and ep_loss >= 0.12:
+            return "miss", secondary, f"Missed a chance to punish opponent's error ({ep_loss*100:.1f} EP left on board)."
 
-    # 8. Allowed Mate -> Blunder
-    if allowed_forced_mate and ep_loss >= 0.15:
+    # 8. Allowed Mate — Lichess-calibrated severity when already lost
+    if allowed_forced_mate and ep_loss >= 0.10:
+        if cp_before_mover is not None and cp_before_mover <= -999:
+            return "inaccuracy", secondary, "Checkmate is now unavoidable (already lost before move)."
+        if cp_before_mover is not None and cp_before_mover <= -700:
+            return "mistake", secondary, f"Allowed a forced checkmate (M-{abs(mate_after_mover)}) from a badly lost position."
         secondary.append("allowed_mate")
         return "blunder", secondary, f"Allowed a forced checkmate (M-{abs(mate_after_mover)})."
 
-    # 9. Standard Classification V2 brackets
+    # 9. Standard Classification V2 brackets + Blunder material/mate gate
     if ep_loss <= EP_THRESHOLDS["excellent_max"]:
         return "excellent", secondary, f"Nearly as good as the best move ({ep_loss*100:.1f} EP lost)."
     if ep_loss <= EP_THRESHOLDS["good_max"]:
@@ -225,4 +264,6 @@ def classify_move(
         return "inaccuracy", secondary, f"Slight inaccuracy ({ep_loss*100:.1f} EP lost)."
     if ep_loss <= EP_THRESHOLDS["mistake_max"]:
         return "mistake", secondary, f"Mistake that worsens your chances ({ep_loss*100:.1f} EP lost)."
+    if material_lost is not None and material_lost < 1.0 and not allowed_forced_mate and not dropped_forced_mate:
+        return "mistake", secondary, f"Severe positional mistake ({ep_loss*100:.1f} EP lost without immediate material drop)."
     return "blunder", secondary, f"Major blunder causing a massive swing ({ep_loss*100:.1f} EP lost)."

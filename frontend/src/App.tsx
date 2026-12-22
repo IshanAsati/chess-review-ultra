@@ -36,7 +36,10 @@ import {
   reclassifyReviewBrowser,
   runBrowserReview,
 } from './engine/browserReview';
+import { buildCoachShapes, type CoachArrowShape } from './engine/coach';
 import { getLocalReview, saveLocalReview } from './engine/storage';
+import { buildRepertoireTranspositionMap, epdFromFen, loadCustomRepertoires } from './training/srs';
+import type { Repertoire, TrainSubTab } from './training/types';
 import {
   BLUNDER_TYPE_META,
   BOARD_THEMES,
@@ -70,7 +73,6 @@ import { ReviewSummaryPanel } from './components/ReviewSummaryPanel';
 import { SettingsModal, type UserPrefs } from './components/SettingsModal';
 import { TrainView } from './components/TrainView';
 import { TrendsModal } from './components/TrendsModal';
-import type { TrainSubTab } from './training/types';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const THEME_ORDER: BoardTheme[] = ['green', 'wood', 'blue', 'slate'];
@@ -109,9 +111,21 @@ function loadPrefs(): UserPrefs {
       showDests: saved.showDests ?? true,
       fastAnim: saved.fastAnim ?? true,
       showArrowsDefault: saved.showArrowsDefault ?? true,
+      arrowMode: saved.arrowMode ?? 'both',
+      showTimeSpent: saved.showTimeSpent ?? true,
     };
   } catch {
-    return { theme: 'green', muted: false, autoQueen: false, showCoords: true, showDests: true, fastAnim: true, showArrowsDefault: true };
+    return {
+      theme: 'green',
+      muted: false,
+      autoQueen: false,
+      showCoords: true,
+      showDests: true,
+      fastAnim: true,
+      showArrowsDefault: true,
+      arrowMode: 'both',
+      showTimeSpent: true,
+    };
   }
 }
 
@@ -125,6 +139,15 @@ export function App() {
   const [currentPly, setCurrentPly] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showArrows, setShowArrows] = useState(true);
+  const [coachHighlight, setCoachHighlight] = useState<'green' | 'red' | 'yellow' | 'blue' | null>(null);
+  const [repDeviation, setRepDeviation] = useState<{
+    repTitle: string;
+    ply: number;
+    moveNumber: number;
+    color: 'white' | 'black';
+    playedSan: string;
+    expectedSan: string;
+  } | null>(null);
   const [rightTab, setRightTab] = useState<'review' | 'moves' | 'analysis'>('review');
   const [moveFilter, setMoveFilter] = useState<'all' | 'errors' | 'highlights' | 'clock' | 'custom'>('all');
   const [customFilter, setCustomFilter] = useState<{ label: string; fn: (m: MoveReview) => boolean } | null>(null);
@@ -985,6 +1008,93 @@ export function App() {
     return [currentMove.threat_uci.slice(0, 2), currentMove.threat_uci.slice(2, 4)];
   }, [activeVarMove, puzzleMove, currentMove]);
 
+  const effectiveArrowMode = !showArrows ? 'off' : (prefs.arrowMode ?? 'both');
+  const allCoachShapes = useMemo<CoachArrowShape[]>(() => {
+    if (activeVarMove || puzzleMove || !currentMove) return [];
+    return buildCoachShapes(currentMove);
+  }, [activeVarMove, puzzleMove, currentMove]);
+
+  const extraCoachShapes = useMemo<CoachArrowShape[] | undefined>(() => {
+    if (activeVarMove || puzzleMove || !currentMove) return undefined;
+    if (coachHighlight) return allCoachShapes.filter((s) => s.brush === coachHighlight);
+    if (effectiveArrowMode === 'coach' || effectiveArrowMode === 'both') return allCoachShapes;
+    return undefined;
+  }, [activeVarMove, puzzleMove, currentMove, coachHighlight, effectiveArrowMode, allCoachShapes]);
+
+  // Reset per-move visual explanation focus whenever the player navigates
+  useEffect(() => {
+    setCoachHighlight(null);
+  }, [currentPly, review?.id]);
+
+  // Game Review Course / Repertoire Deviation Check (matches Chess.com Course Check!)
+  useEffect(() => {
+    if (!review) {
+      setRepDeviation(null);
+      return;
+    }
+    let alive = true;
+    const run = async () => {
+      try {
+        const custom = loadCustomRepertoires();
+        const res = await fetch('/repertoires.json?v=3');
+        const builtins: Repertoire[] = res.ok ? await res.json() : [];
+        const allReps = [...custom, ...(Array.isArray(builtins) ? builtins : [])];
+        let bestDev: {
+          repTitle: string;
+          ply: number;
+          moveNumber: number;
+          color: 'white' | 'black';
+          playedSan: string;
+          expectedSan: string;
+        } | null = null;
+        for (const rep of allReps) {
+          const trans = buildRepertoireTranspositionMap(rep);
+          if (trans.size === 0) continue;
+          let matched = 0;
+          for (const m of review.moves.slice(0, 28)) {
+            if (m.color !== rep.orientation) continue;
+            const entry = trans.get(epdFromFen(m.fen_before));
+            if (!entry) continue;
+            if (entry.expectedUcis.includes(m.uci)) {
+              matched++;
+            } else if (matched >= 1 && entry.expectedUcis[0]) {
+              let expSan = entry.expectedUcis[0];
+              try {
+                const probe = new Chess(m.fen_before);
+                const pm = probe.move({
+                  from: expSan.slice(0, 2),
+                  to: expSan.slice(2, 4),
+                  promotion: expSan[4] || undefined,
+                });
+                if (pm) expSan = pm.san;
+              } catch {
+                // keep UCI
+              }
+              if (!bestDev || m.ply > bestDev.ply) {
+                bestDev = {
+                  repTitle: rep.title,
+                  ply: m.ply,
+                  moveNumber: m.move_number,
+                  color: m.color,
+                  playedSan: m.san,
+                  expectedSan: expSan,
+                };
+              }
+              break;
+            }
+          }
+        }
+        if (alive) setRepDeviation(bestDev);
+      } catch {
+        if (alive) setRepDeviation(null);
+      }
+    };
+    run();
+    return () => {
+      alive = false;
+    };
+  }, [review?.id]);
+
   const boardBadge = !activeVarMove && !puzzleMove && currentMove ? { square: currentMove.to_sq, cls: currentMove.classification } : null;
 
   // Move filtering
@@ -1259,10 +1369,19 @@ export function App() {
               orientation={flipped ? 'black' : 'white'}
               theme={theme}
               lastMove={lastMove}
-              bestArrow={bestArrow}
-              threatArrow={threatArrow}
+              bestArrow={
+                coachHighlight
+                  ? null
+                  : effectiveArrowMode === 'coach'
+                  ? null
+                  : bestArrow
+              }
+              threatArrow={
+                coachHighlight || effectiveArrowMode === 'best' ? null : threatArrow
+              }
+              extraShapes={extraCoachShapes}
               badge={boardBadge}
-              showArrows={showArrows}
+              showArrows={effectiveArrowMode !== 'off' || Boolean(coachHighlight)}
               showCoords={prefs.showCoords}
               showDests={prefs.showDests}
               animDurationMs={prefs.fastAnim ? 105 : 175}
@@ -1601,7 +1720,7 @@ export function App() {
                             {CLASS_META[currentMove.classification].label}
                           </span>
                         </div>
-                        {currentMove.time_spent_seconds !== null && (
+                        {prefs.showTimeSpent !== false && currentMove.time_spent_seconds !== null && (
                           <span className={`time-chip ${currentMove.time_tag || ''}`}>
                             {currentMove.time_spent_seconds.toFixed(1)}s
                           </span>
@@ -1701,7 +1820,53 @@ export function App() {
                             <Target size={12} /> Retry
                           </button>
                         )}
+                        {allCoachShapes.some((s) => s.brush === 'red') && (
+                          <button
+                            className={`ghost-btn sm ${coachHighlight === 'red' ? 'active-chip' : ''}`}
+                            style={{ borderColor: '#ca3431' }}
+                            onClick={() => setCoachHighlight((v) => (v === 'red' ? null : 'red'))}
+                            title="Highlight opponent threat arrow in red"
+                          >
+                            Show Threat
+                          </button>
+                        )}
+                        {allCoachShapes.some((s) => s.brush === 'yellow') && (
+                          <button
+                            className={`ghost-btn sm ${coachHighlight === 'yellow' ? 'active-chip' : ''}`}
+                            style={{ borderColor: '#e0aa22' }}
+                            onClick={() => setCoachHighlight((v) => (v === 'yellow' ? null : 'yellow'))}
+                            title="Highlight tactical motif / sacrificed square"
+                          >
+                            Show Idea
+                          </button>
+                        )}
+                        {allCoachShapes.some((s) => s.brush === 'blue') && (
+                          <button
+                            className={`ghost-btn sm ${coachHighlight === 'blue' ? 'active-chip' : ''}`}
+                            style={{ borderColor: '#4e84b0' }}
+                            onClick={() => setCoachHighlight((v) => (v === 'blue' ? null : 'blue'))}
+                            title="Highlight opponent follow-up plan in blue"
+                          >
+                            Show Plan
+                          </button>
+                        )}
                       </div>
+                      {repDeviation && repDeviation.ply === currentMove.ply && (
+                        <div className="muted-tiny" style={{ marginTop: 6, color: '#f7c548' }}>
+                          Repertoire deviation ({repDeviation.repTitle}): played <strong>{repDeviation.playedSan}</strong> instead of{' '}
+                          <strong>{repDeviation.expectedSan}</strong>.{' '}
+                          <button
+                            className="link-btn-inline"
+                            style={{ color: '#26c6be', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                            onClick={() => {
+                              setTrainSubTab('repertoires');
+                              setActivePage('train');
+                            }}
+                          >
+                            Study Line →
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1729,6 +1894,29 @@ export function App() {
                         <div className="coach-actions">
                           <button className="primary-btn sm" onClick={jumpNextKeyMoment}>
                             Start Key Moments ({review.key_moments.length}) →
+                          </button>
+                        </div>
+                      )}
+                      {repDeviation && (
+                        <div className="muted-tiny" style={{ marginTop: 8, color: '#f7c548' }}>
+                          Left <strong>{repDeviation.repTitle}</strong> on {repDeviation.moveNumber}
+                          {repDeviation.color === 'white' ? '.' : '...'} {repDeviation.playedSan} (repertoire:{' '}
+                          <strong>{repDeviation.expectedSan}</strong>).{' '}
+                          <button
+                            style={{ color: '#26c6be', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                            onClick={() => goToPly(repDeviation.ply)}
+                          >
+                            Jump
+                          </button>{' '}
+                          ·{' '}
+                          <button
+                            style={{ color: '#26c6be', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textDecoration: 'underline' }}
+                            onClick={() => {
+                              setTrainSubTab('repertoires');
+                              setActivePage('train');
+                            }}
+                          >
+                            Train
                           </button>
                         </div>
                       )}

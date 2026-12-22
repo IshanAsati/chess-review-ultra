@@ -14,6 +14,8 @@ import type {
 export const LICHESS_K = 0.00368208;
 export const CHESSCOM_V2_K = 0.0046;
 export const CHESSCOM_V2_DECAY = 0.0445;
+export const CHESSCOM_V2_POWER_P = -0.5;
+export const CHESSCOM_V2_PM_FLOOR = 10.0;
 export const CHESSCOM_V2_HW = 0.5;
 export const CHESSCOM_V2_HM_FLOOR = 2.0;
 
@@ -168,10 +170,17 @@ export function aggregateCaps2Accuracy(moveAccs: number[], moveWeights: number[]
   if (moveAccs.length === 0) return 100.0;
   const wSum = moveWeights.reduce((a, b) => a + b, 0);
   if (wSum <= 0) return round1(moveAccs.reduce((a, b) => a + b, 0) / moveAccs.length);
-  const wm = moveAccs.reduce((acc, a, i) => acc + a * moveWeights[i], 0) / wSum;
-  const hDenom = moveAccs.reduce((acc, a, i) => acc + moveWeights[i] / Math.max(a, CHESSCOM_V2_HM_FLOOR), 0);
-  const hm = hDenom > 0 ? wSum / hDenom : 0.0;
-  return Math.max(0.0, Math.min(100.0, round1((1.0 - CHESSCOM_V2_HW) * wm + CHESSCOM_V2_HW * hm)));
+  // Calibrated Fisher-weighted generalized power mean (p = -0.5, floor = 10.0).
+  // Validated against Backrank's 928-game Chess.com CAPS2 study & real local games:
+  // avoids pure harmonic over-punishment while keeping blunders meaningful.
+  const p = CHESSCOM_V2_POWER_P;
+  let accSum = 0;
+  for (let i = 0; i < moveAccs.length; i++) {
+    const x = Math.max(CHESSCOM_V2_PM_FLOOR, moveAccs[i]);
+    accSum += moveWeights[i] * Math.pow(x, p);
+  }
+  const pm = Math.pow(accSum / wSum, 1.0 / p);
+  return Math.max(0.0, Math.min(100.0, round1(pm)));
 }
 
 export function isGarbageTimeEval(cp: number | null, mate: number | null): boolean {
@@ -499,9 +508,16 @@ export function estimateGameRatingV2(
   const avgAllCp = pm.reduce((a, m) => a + m.cp_loss, 0) / n;
   const effAcpl = active.length >= 10 ? activeAcpl : Math.max(8.0, Math.min(activeAcpl, 0.35 * activeAcpl + 0.65 * avgAllCp));
   const acplR = effAcpl <= 5 ? 2900.0 : 2950.0 - 520.0 * Math.log10(Math.max(5.0, effAcpl));
-  const capsR = 150.0 + (Math.max(20.0, Math.min(99.5, capsAccuracy)) - 25.0) * 32.0;
+  // GM Larry Kaufman rapid anchor (Acc ≈ 64 + Elo/100; White averages +1.12 pts over Black)
+  const colorAdj = color === 'white' ? 0.56 : -0.56;
+  const adjAcc = Math.max(20.0, Math.min(99.5, capsAccuracy - colorAdj));
+  const kaufmanR =
+    adjAcc >= 68
+      ? (adjAcc - 64.0) * 100.0
+      : 400.0 - (68.0 - adjAcc) * 12.0;
+  const capsR = Math.max(100.0, Math.min(3100.0, kaufmanR));
   const cleanR = 100.0 + cleanRatio * 2400.0;
-  const purePerf = Math.max(100, Math.min(3200, Math.round(0.45 * capsR + 0.3 * acplR + 0.25 * cleanR)));
+  const purePerf = Math.max(100, Math.min(3200, Math.round(0.45 * capsR + 0.35 * acplR + 0.2 * cleanR)));
   const ci = Math.max(90, Math.round(650.0 / Math.sqrt(Math.max(1, active.length || n))));
 
   const won = (color === 'white' && result === '1-0') || (color === 'black' && result === '0-1');
@@ -512,14 +528,15 @@ export function estimateGameRatingV2(
   }
 
   const baseElo = oppRating ?? knownRating ?? 1200;
-  const eloNorm = Math.max(0, Math.min(1, (baseElo - 400) / 1400));
-  const expectedClean = 0.54 + 0.20 * eloNorm;
-  const expectedCaps = 50.0 + 22.0 * eloNorm;
-  const expectedErr = 0.26 - 0.14 * eloNorm;
+  const eloNorm = Math.max(0, Math.min(1, (baseElo - 400) / 2000));
+  const expectedClean = 0.54 + 0.22 * eloNorm;
+  // Fitted to Kaufman's 10+0 rapid means: 400→68.8%, 1000→75.7%, 1600→80.6%, 2000→83.9%, 2400→89.2%
+  const expectedCaps = 68.5 + 20.5 * eloNorm + colorAdj;
+  const expectedErr = 0.26 - 0.16 * eloNorm;
   const qualityDelta =
     (cleanRatio - expectedClean) * 1600.0 -
-    (errRate - expectedErr) * 1100.0 +
-    (capsAccuracy - expectedCaps) * 11.0;
+    (errRate - expectedErr) * 1250.0 +
+    (capsAccuracy - expectedCaps) * 16.0;
   const resDelta = won ? 105.0 : lost ? -75.0 : 0.0;
   let anchored = baseElo + 0.55 * qualityDelta + resDelta;
   if (baseElo >= 1600) anchored = 0.45 * anchored + 0.55 * purePerf;

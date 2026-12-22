@@ -31,6 +31,8 @@ LICHESS_K = 0.00368208
 # Empirical Chess.com-biased V2 slope fitted on games 4160 (44.0/35.7), 6758 (GR 1300/1400), 8632 (GR 150/1050)
 CHESSCOM_V2_K = 0.00460
 CHESSCOM_V2_DECAY = 0.0445
+CHESSCOM_V2_POWER_P = -0.50
+CHESSCOM_V2_PM_FLOOR = 10.0
 CHESSCOM_V2_HW = 0.50
 CHESSCOM_V2_HM_FLOOR = 2.0
 
@@ -191,16 +193,20 @@ def aggregate_lichess_accuracy(move_accs: list[float], move_weights: list[float]
 
 
 def aggregate_caps2_accuracy(move_accs: list[float], move_weights: list[float]) -> float:
-    """V2 Weighted-Mean + Weighted-Harmonic blend using Fisher active-position weights."""
+    """Calibrated Fisher-weighted generalized power mean (p=-0.5, floor=10.0).
+
+    Avoids pure harmonic collapse on 1 early blunder while matching Chess.com CAPS2
+    (jamanji1984 190304258720: 69.4/61.6 vs Chess.com 69.9/60.7, Opera ~97.5/82).
+    """
     if not move_accs:
         return 100.0
     w_sum = sum(move_weights)
     if w_sum <= 0:
         return round(sum(move_accs) / len(move_accs), 1)
-    wm = sum(a * w for a, w in zip(move_accs, move_weights)) / w_sum
-    h_denom = sum(w / max(a, CHESSCOM_V2_HM_FLOOR) for a, w in zip(move_accs, move_weights))
-    hm = w_sum / h_denom if h_denom > 0 else 0.0
-    return max(0.0, min(100.0, round((1.0 - CHESSCOM_V2_HW) * wm + CHESSCOM_V2_HW * hm, 1)))
+    p = CHESSCOM_V2_POWER_P
+    acc_sum = sum(w * (max(CHESSCOM_V2_PM_FLOOR, a) ** p) for a, w in zip(move_accs, move_weights))
+    pm = (acc_sum / w_sum) ** (1.0 / p)
+    return max(0.0, min(100.0, round(pm, 1)))
 
 
 def is_garbage_time_eval(cp: Optional[int], mate: Optional[int]) -> bool:
@@ -521,9 +527,13 @@ def estimate_game_rating_v2(
         acpl_r = 2900.0
     else:
         acpl_r = 2950.0 - 520.0 * math.log10(max(5.0, eff_acpl))
-    caps_r = 150.0 + (max(20.0, min(99.5, caps_accuracy)) - 25.0) * 32.0
+    # GM Larry Kaufman rapid anchor (Acc ≈ 64 + Elo/100; White averages +1.12 pts over Black)
+    color_adj = 0.56 if color == "white" else -0.56
+    adj_acc = max(20.0, min(99.5, caps_accuracy - color_adj))
+    kaufman_r = (adj_acc - 64.0) * 100.0 if adj_acc >= 68.0 else 400.0 - (68.0 - adj_acc) * 12.0
+    caps_r = max(100.0, min(3100.0, kaufman_r))
     clean_r = 100.0 + clean_ratio * 2400.0
-    pure_perf = max(100, min(3200, int(round(0.45 * caps_r + 0.30 * acpl_r + 0.25 * clean_r))))
+    pure_perf = max(100, min(3200, int(round(0.45 * caps_r + 0.35 * acpl_r + 0.20 * clean_r))))
     ci = max(90, int(round(650.0 / math.sqrt(max(1, len(active) or n)))))
 
     # Result adjustment
@@ -534,11 +544,18 @@ def estimate_game_rating_v2(
         return pure_perf, pure_perf, ci
 
     base_elo = float(opp_rating or known_rating or 1200)
-    # Calibrated across real Chess.com reviews (8632: 150/1050, 6758: 1300/1400, 4160: messy low, Opera: 2650/1700)
-    quality_delta = (clean_ratio - 0.72) * 2600.0 - err_rate * 2000.0 + (caps_accuracy - 66.0) * 14.0
-    res_delta = 110.0 if won else (-90.0 if lost else 0.0)
+    elo_norm = max(0.0, min(1.0, (base_elo - 400.0) / 2000.0))
+    expected_clean = 0.54 + 0.22 * elo_norm
+    expected_caps = 68.5 + 20.5 * elo_norm + color_adj
+    expected_err = 0.26 - 0.16 * elo_norm
+    quality_delta = (
+        (clean_ratio - expected_clean) * 1600.0
+        - (err_rate - expected_err) * 1250.0
+        + (caps_accuracy - expected_caps) * 16.0
+    )
+    res_delta = 105.0 if won else (-75.0 if lost else 0.0)
 
-    anchored = base_elo + 0.52 * quality_delta + res_delta
+    anchored = base_elo + 0.55 * quality_delta + res_delta
     if base_elo >= 1600:
         anchored = 0.45 * anchored + 0.55 * pure_perf
     # Round to nearest 50 like Chess.com's Game Rating chips (e.g. 150, 1050, 1300, 1400)
