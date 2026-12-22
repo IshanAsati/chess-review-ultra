@@ -1,0 +1,20 @@
+# Dependencies & build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.log
+.vercel/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Local-only large binaries, databases & tablebases (not needed for Vercel browser build)
+engines/
+data/syzygy/
+data/openings/master_book.bin
+data/*.sqlite3
+data/*.sqlite3-*
