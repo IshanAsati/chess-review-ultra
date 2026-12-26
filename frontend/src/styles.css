@@ -746,15 +746,39 @@ kbd {
 .tier-pills button {
   background: var(--bg-card); border: 1px solid var(--border); color: var(--text-muted);
   border-radius: 999px; padding: 5px 11px; font-size: 11px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
 }
 .tier-pills button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tier-count { opacity: 0.72; font-family: 'JetBrains Mono', monospace; font-size: 10px; }
+.bot-sort-toggle {
+  display: inline-flex; gap: 3px; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 999px; padding: 2px;
+}
+.bot-sort-toggle button {
+  background: transparent; border: none; color: var(--text-muted); border-radius: 999px;
+  padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.bot-sort-toggle button.active { background: rgba(129, 182, 76, 0.22); color: #b7e288; }
+
+.bots-tier-stack { display: flex; flex-direction: column; gap: 18px; }
+.bot-tier-section { display: flex; flex-direction: column; gap: 8px; }
+.bot-tier-head {
+  display: flex; align-items: center; gap: 10px; padding: 0 2px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.bot-tier-head .tier-dot { font-size: 11.5px; letter-spacing: 0.06em; }
+.bot-tier-desc { font-size: 11.5px; color: var(--text-muted); }
+.bot-tier-count {
+  margin-left: auto; font-size: 10.5px; font-family: 'JetBrains Mono', monospace;
+  color: var(--text-muted);
+}
 
 .lobby-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-.bots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.bots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; align-items: stretch; }
 .bot-card {
   background: var(--bg-card); border: 1px solid var(--border); border-radius: 11px;
   padding: 11px; color: inherit; cursor: pointer; text-align: left;
-  display: flex; flex-direction: column; gap: 7px;
+  display: flex; flex-direction: column; gap: 7px; height: 100%;
   transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
 }
 .bot-card:hover { background: #2b2925; border-color: var(--border-strong); transform: translateY(-1px); }
@@ -776,11 +800,13 @@ kbd {
 }
 .rating-pill.lg { font-size: 14px; padding: 3px 9px; }
 .tier-dot { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.tier-beginner { color: #a7d47c; }
+.tier-club { color: #7cc4fa; }
 .tier-chaos { color: #ffd166; }
 .tier-boss { color: #ff7a75; }
 .tier-master { color: #7ae7c7; }
 .bot-card-style { font-size: 11px; color: var(--text-muted); }
-.bot-card-record { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #9cd162; font-family: 'JetBrains Mono', monospace; }
+.bot-card-record { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: #9cd162; font-family: 'JetBrains Mono', monospace; margin-top: auto; }
 
 .bot-setup-card {
   position: sticky; top: 12px;
@@ -1652,8 +1678,10 @@ kbd {
 .arena-core-strip button.active { background: #81b64c; border-color: #a6da6d; color: #161812; }
 .arena-sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; background: #181714; padding: 12px 14px; border-radius: 10px; }
 
-.custom-bot-modal { max-width: 780px !important; width: 94vw; max-height: 90vh; overflow-y: auto; }
+.custom-bot-modal { max-width: 780px !important; width: 94vw; max-height: 90vh; overflow-y: auto; overflow-x: hidden; }
 .custom-bot-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; }
+.custom-bot-modal .row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.custom-bot-modal .row-2 > * { min-width: 0; }
 @media (max-width: 700px) { .custom-bot-grid { grid-template-columns: 1fr; } .fsrs-dashboard-card { grid-template-columns: 1fr; } }
 .custom-bot-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; background: #181714; padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); }
 .color-pickers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; font-size: 10px; color: var(--text-muted); }

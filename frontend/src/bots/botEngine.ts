@@ -340,11 +340,14 @@ export function buildGamePgn(args: {
   result: string;
   timeControl: string;
   sanMoves: string[];
+  startFen?: string;
 }): string {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+  const startTurnIsBlack = args.startFen ? args.startFen.split(' ')[1] === 'b' : false;
+  const startMoveNum = args.startFen ? Math.max(1, parseInt(args.startFen.split(' ')[5] || '1', 10) || 1) : 1;
   const hdr = [
     `[Event "Play vs Bots — Game Review ULTRA"]`,
-    `[Site "https://chess-review-ultra.vercel.app"]`,
+    `[Site "https://chessfor.smartfools.in"]`,
     `[Date "${dateStr}"]`,
     `[White "${args.whiteName}"]`,
     `[Black "${args.blackName}"]`,
@@ -352,13 +355,21 @@ export function buildGamePgn(args: {
     `[BlackElo "${args.blackElo}"]`,
     `[Result "${args.result}"]`,
     args.timeControl ? `[TimeControl "${args.timeControl}"]` : null,
+    args.startFen ? `[SetUp "1"]` : null,
+    args.startFen ? `[FEN "${args.startFen}"]` : null,
   ]
     .filter(Boolean)
     .join('\n');
 
-  const body = args.sanMoves
-    .map((san, idx) => (idx % 2 === 0 ? `${Math.floor(idx / 2) + 1}. ${san}` : san))
-    .join(' ');
+  const tokens: string[] = [];
+  args.sanMoves.forEach((san, idx) => {
+    const absPly = (startTurnIsBlack ? 1 : 0) + idx;
+    const mvNum = startMoveNum + Math.floor(absPly / 2);
+    if (absPly % 2 === 0) tokens.push(`${mvNum}. ${san}`);
+    else if (idx === 0) tokens.push(`${mvNum}... ${san}`);
+    else tokens.push(san);
+  });
+  const body = tokens.join(' ');
   return `${hdr}\n\n${body} ${args.result}\n`;
 }
 

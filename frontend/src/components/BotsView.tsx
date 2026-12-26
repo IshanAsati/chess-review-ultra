@@ -35,6 +35,7 @@ import {
 } from '../bots/botEngine';
 import {
   BOTS,
+  TIER_ORDER,
   loadCustomBots,
   pickBotLine,
   saveCustomBots,
@@ -52,7 +53,14 @@ import { EvalBar } from './EvalBar';
 import { PromotionModal } from './PromotionModal';
 import type { UserPrefs } from './SettingsModal';
 
-const TIERS: Array<'All' | BotTier> = ['All', 'Beginner', 'Club', 'Master', 'Chaos', 'Boss'];
+const TIERS: Array<'All' | BotTier> = ['All', ...TIER_ORDER];
+const TIER_META: Record<BotTier, { label: string; desc: string }> = {
+  Beginner: { label: 'Beginner', desc: '150–780 · Friendly warmups & blundering charm' },
+  Club: { label: 'Club', desc: '850–1680 · Gambits, traps & everyday tactics' },
+  Master: { label: 'Master', desc: '1750–2500 · Sharp theory & principled play' },
+  Chaos: { label: 'Chaos', desc: '2350–2950 · Unhinged personalities & Hikaru' },
+  Boss: { label: 'Boss', desc: '2650–3400 · Peak engines & endgame monsters' },
+};
 const TIME_CONTROLS = [
   { label: 'Unlimited', base: 0, inc: 0, tag: '' },
   { label: '1+0 Bullet', base: 60, inc: 0, tag: '60' },
@@ -136,6 +144,7 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
   const [editingBot, setEditingBot] = useState<BotProfile | null>(null);
 
   const [tier, setTier] = useState<'All' | BotTier>('All');
+  const [sortMode, setSortMode] = useState<'tier' | 'rating'>('tier');
   const [query, setQuery] = useState('');
   const [selectedBot, setSelectedBot] = useState<BotProfile>(
     () => BOTS.find((b) => b.id === initialBotId) || BOTS.find((b) => b.id === 'hikaru') || BOTS[0]
@@ -188,7 +197,7 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
 
   const usedLinesRef = useRef<Set<string>>(new Set());
   const abortRef = useRef<AbortController | null>(null);
-  const lastEpRef = useRef(0.5);
+  const lastEpRef = useRef<number | null>(0.5);
   const premoveRef = useRef<{ orig: string; dest: string } | null>(null);
   const movesEndRef = useRef<HTMLDivElement | null>(null);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
@@ -314,7 +323,12 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
 
         const prevEp = lastEpRef.current;
         const botIsWhite = pColor === 'black';
-        const epLossBot = botIsWhite ? Math.max(0, prevEp - choice.epWhite) : Math.max(0, choice.epWhite - prevEp);
+        const epLossBot =
+          prevEp === null
+            ? 0
+            : botIsWhite
+            ? Math.max(0, prevEp - choice.epWhite)
+            : Math.max(0, choice.epWhite - prevEp);
         lastEpRef.current = choice.epWhite;
         setEvalSnap((prev) => ({ ...prev, cp: choice.evalCpWhite, mate: choice.mateWhite, ep_white: choice.epWhite }));
 
@@ -419,7 +433,7 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
       setPendingPromo(null);
       setWTime(tc.base);
       setBTime(tc.base);
-      lastEpRef.current = 0.52;
+      lastEpRef.current = resolvedFen ? null : 0.52;
       setEvalSnap({ cp: 20, mate: null, wdl_w: null, wdl_d: null, wdl_l: null, ep_white: 0.52, depth: 0, seldepth: 0, nodes: 0, nps: 0, source: 'stockfish' });
       setPlaying(true);
       playGameEventSound('start', prefs.muted);
@@ -616,7 +630,12 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
 
       const prevEp = lastEpRef.current;
       const quick = await quickEvalPosition(nextUcis, activeStartFen);
-      const epLossPlayer = playerColor === 'white' ? Math.max(0, prevEp - quick.epWhite) : Math.max(0, quick.epWhite - prevEp);
+      const epLossPlayer =
+        prevEp === null
+          ? 0
+          : playerColor === 'white'
+          ? Math.max(0, prevEp - quick.epWhite)
+          : Math.max(0, quick.epWhite - prevEp);
       lastEpRef.current = quick.epWhite;
       setEvalSnap((prev) => ({ ...prev, cp: quick.cpWhite, mate: quick.mateWhite, ep_white: quick.epWhite }));
 
@@ -697,8 +716,9 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
         result: gameOver?.result || '*',
         timeControl: tc.tag,
         sanMoves,
+        startFen: activeStartFen,
       }),
-    [playerColor, selectedBot, gameOver, tc.tag, sanMoves]
+    [playerColor, selectedBot, gameOver, tc.tag, sanMoves, activeStartFen]
   );
 
   const stepPly = useCallback(
@@ -759,14 +779,29 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
     }
   };
 
+  const tierCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: BOTS.length };
+    for (const b of BOTS) counts[b.tier] = (counts[b.tier] || 0) + 1;
+    return counts;
+  }, []);
+
   const filteredBots = useMemo(() => {
     const q = query.trim().toLowerCase();
     return BOTS.filter((b) => {
       if (tier !== 'All' && b.tier !== tier) return false;
       if (!q) return true;
       return b.name.toLowerCase().includes(q) || b.style.toLowerCase().includes(q) || b.tagline.toLowerCase().includes(q);
-    });
+    }).sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name));
   }, [tier, query]);
+
+  const groupedBots = useMemo(
+    () =>
+      TIER_ORDER.map((t) => ({
+        tier: t,
+        bots: filteredBots.filter((b) => b.tier === t),
+      })).filter((g) => g.bots.length > 0),
+    [filteredBots]
+  );
 
   const caps = useMemo(() => computeCaptures(viewFen), [viewFen]);
   const moveRows = useMemo(() => {
@@ -783,8 +818,41 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
 
   if (!playing) {
     const displayedBots = lobbyTab === 'custom'
-      ? customBots
+      ? [...customBots].sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name))
       : filteredBots;
+
+    const renderBotCard = (bot: BotProfile) => {
+      const rec = records[bot.id];
+      const isSelected = selectedBot.id === bot.id;
+      return (
+        <button
+          key={bot.id}
+          className={`bot-card ${isSelected ? 'selected' : ''} ${bot.id === 'hikaru' ? 'hikaru-glow' : ''}`}
+          onClick={() => setSelectedBot(bot)}
+          onDoubleClick={() => startMatch(bot)}
+        >
+          <div className="bot-card-top">
+            <BotAvatar bot={bot} size={52} expression={bot.id === 'hikaru' ? 'smug' : 'neutral'} />
+            <div className="bot-card-meta">
+              <div className="bot-name-row">
+                {bot.title && <span className="bot-title-badge">{bot.title}</span>}
+                <strong>{bot.name}</strong>
+              </div>
+              <div className="bot-rating-row">
+                <span className="rating-pill">{bot.rating}</span>
+                <span className={`tier-dot tier-${bot.tier.toLowerCase()}`}>{bot.tier}</span>
+              </div>
+            </div>
+          </div>
+          <div className="bot-card-style">{bot.style}</div>
+          {rec && (
+            <div className="bot-card-record">
+              <Trophy size={11} /> {rec.w}W · {rec.d}D · {rec.l}L
+            </div>
+          )}
+        </button>
+      );
+    };
 
     return (
       <div className="bots-lobby">
@@ -947,59 +1015,58 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
         ) : (
         <>
         {lobbyTab === 'characters' && (
-          <div className="lobby-filters" style={{ marginBottom: 10 }}>
-            <div className="search-box">
-              <Search size={14} />
-              <input placeholder="Search bot or style..." value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="lobby-filters" style={{ marginBottom: 10, justifyContent: 'space-between', width: '100%' }}>
+            <div className="lobby-filters">
+              <div className="search-box">
+                <Search size={14} />
+                <input placeholder="Search bot or style..." value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <div className="tier-pills">
+                {TIERS.map((t) => (
+                  <button key={t} className={tier === t ? 'active' : ''} onClick={() => setTier(t)}>
+                    {t} <span className="tier-count">{tierCounts[t] || 0}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="tier-pills">
-              {TIERS.map((t) => (
-                <button key={t} className={tier === t ? 'active' : ''} onClick={() => setTier(t)}>
-                  {t}
+            {tier === 'All' && (
+              <div className="bot-sort-toggle">
+                <button className={sortMode === 'tier' ? 'active' : ''} onClick={() => setSortMode('tier')}>
+                  By Tier
                 </button>
-              ))}
-            </div>
+                <button className={sortMode === 'rating' ? 'active' : ''} onClick={() => setSortMode('rating')}>
+                  150 → 3400
+                </button>
+              </div>
+            )}
           </div>
         )}
 
         <div className="lobby-layout">
-          <div className="bots-grid">
-            {displayedBots.map((bot) => {
-              const rec = records[bot.id];
-              const isSelected = selectedBot.id === bot.id;
-              return (
-                <button
-                  key={bot.id}
-                  className={`bot-card ${isSelected ? 'selected' : ''} ${bot.id === 'hikaru' ? 'hikaru-glow' : ''}`}
-                  onClick={() => setSelectedBot(bot)}
-                  onDoubleClick={() => startMatch(bot)}
-                >
-                  <div className="bot-card-top">
-                    <BotAvatar bot={bot} size={52} expression={bot.id === 'hikaru' ? 'smug' : 'neutral'} />
-                    <div className="bot-card-meta">
-                      <div className="bot-name-row">
-                        {bot.title && <span className="bot-title-badge">{bot.title}</span>}
-                        <strong>{bot.name}</strong>
-                      </div>
-                      <div className="bot-rating-row">
-                        <span className="rating-pill">{bot.rating}</span>
-                        <span className={`tier-dot tier-${bot.tier.toLowerCase()}`}>{bot.tier}</span>
-                      </div>
-                    </div>
+          {lobbyTab === 'characters' && tier === 'All' && sortMode === 'tier' && !query.trim() ? (
+            <div className="bots-tier-stack">
+              {groupedBots.map((group) => (
+                <section key={group.tier} className="bot-tier-section">
+                  <div className="bot-tier-head">
+                    <span className={`tier-dot tier-${group.tier.toLowerCase()}`}>{TIER_META[group.tier].label}</span>
+                    <span className="bot-tier-desc">{TIER_META[group.tier].desc}</span>
+                    <span className="bot-tier-count">{group.bots.length} bots</span>
                   </div>
-                  <div className="bot-card-style">{bot.style}</div>
-                  {rec && (
-                    <div className="bot-card-record">
-                      <Trophy size={11} /> {rec.w}W · {rec.d}D · {rec.l}L
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-            {lobbyTab === 'custom' && customBots.length === 0 && (
-              <div className="empty-state">No custom bots yet — click <strong>+ Custom Bot</strong> to build your own avatar, personality, opening line, and engine strength!</div>
-            )}
-          </div>
+                  <div className="bots-grid">{group.bots.map(renderBotCard)}</div>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <div className="bots-grid">
+              {displayedBots.map(renderBotCard)}
+              {lobbyTab === 'custom' && customBots.length === 0 && (
+                <div className="empty-state">No custom bots yet — click <strong>+ Custom Bot</strong> to build your own avatar, personality, opening line, and engine strength!</div>
+              )}
+              {lobbyTab === 'characters' && displayedBots.length === 0 && (
+                <div className="empty-state">No bots match &ldquo;{query}&rdquo;.</div>
+              )}
+            </div>
+          )}
 
           <aside className="bot-setup-card">
             <div className="setup-hero">

@@ -452,11 +452,11 @@ function mixednessScore(ch: Chess): number {
   return total;
 }
 
-export function detectGamePhases(movesUci: string[]): {
+export function detectGamePhases(movesUci: string[], startFen?: string): {
   phases: GamePhase[];
   transitions: { middlegame_ply: number | null; endgame_ply: number | null };
 } {
-  const ch = new Chess();
+  const ch = startFen ? new Chess(startFen) : new Chess();
   let middlegamePly: number | null = null;
   let endgamePly: number | null = null;
   const phases: GamePhase[] = [];

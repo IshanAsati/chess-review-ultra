@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Keyboard, Settings2, Volume2, VolumeX, X } from 'lucide-react';
 import { BOARD_THEMES, type BoardTheme } from '../types';
 
@@ -41,6 +41,18 @@ const SHORTCUTS: Array<[string, string]> = [
 ];
 
 export const SettingsModal: React.FC<Props> = ({ open, onClose, prefs, onUpdate }) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (

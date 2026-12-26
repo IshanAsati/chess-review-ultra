@@ -202,7 +202,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
               rating: Math.max(500, Math.min(2600, (m.color === 'white' ? rev.white_summary.rating : rev.black_summary.rating) || 1200)),
               themes: [m.blunder_type || m.classification, m.phase],
               source: 'review',
-              note: `${rev.meta.white} vs ${rev.meta.black} · ${m.move_number}${m.color === 'white' ? '.' : '...'} ${m.san} (${m.classification}) — Find ${m.best_move_san || 'the best move'}!`,
+              note: `${rev.meta.white} vs ${rev.meta.black} · ${m.move_number}${m.color === 'white' ? '.' : '...'} ${m.san} (${m.classification}) — Find the best move!`,
             });
           }
         }
@@ -1064,7 +1064,9 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
                     <span className="eco-pill">{puzzle.source === 'daily' ? 'Daily' : puzzle.source === 'review' ? 'My Game' : `★ ${puzzle.rating}`}</span>
                     <div className="theme-chip-wrap">
                       {puzzle.themes.slice(0, 3).map((th) => (
-                        <span key={th} className="tiny-tag">{PUZZLE_THEME_LABELS[th] || th}</span>
+                        <span key={th} className="tiny-tag">
+                          {PUZZLE_THEME_LABELS[th] || th.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                        </span>
                       ))}
                     </div>
                   </div>

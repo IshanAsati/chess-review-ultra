@@ -153,7 +153,9 @@ export function pickBotLine(bot: BotProfile, event: DialogueEvent, used?: Set<st
   return chosen;
 }
 
-export const BOTS: BotProfile[] = [
+export const TIER_ORDER: BotTier[] = ['Beginner', 'Club', 'Master', 'Chaos', 'Boss'];
+
+const RAW_BOTS: BotProfile[] = [
   {
     id: 'biscuit',
     name: 'Biscuit',
@@ -1042,6 +1044,10 @@ export const BOTS: BotProfile[] = [
   },
 ];
 
+export const BOTS: BotProfile[] = [...RAW_BOTS].sort(
+  (a, b) => a.rating - b.rating || a.name.localeCompare(b.name)
+);
+
 const CUSTOM_BOTS_KEY = 'crl_custom_bots_v1';
 
 export function loadCustomBots(): BotProfile[] {
@@ -1064,7 +1070,7 @@ export function saveCustomBots(bots: BotProfile[]): void {
 }
 
 export function getAllBots(customBots?: BotProfile[]): BotProfile[] {
-  const custom = customBots ?? loadCustomBots();
+  const custom = [...(customBots ?? loadCustomBots())].sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name));
   return [...custom, ...BOTS];
 }
 

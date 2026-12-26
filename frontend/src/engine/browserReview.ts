@@ -82,6 +82,7 @@ function parsePgnWithClocks(pgnText: string): {
   clocks: Array<number | null>;
   timeSpent: Array<number | null>;
   ecoUrl: string | null;
+  startFen: string | null;
 } {
   const headers: Record<string, string> = {};
   const lines = (pgnText || '').replace(/\r\n/g, '\n').split('\n');
@@ -133,7 +134,9 @@ function parsePgnWithClocks(pgnText: string): {
     }
   }
 
-  const ch = new Chess();
+  const startFen = headers.SetUp === '1' && headers.FEN ? headers.FEN.trim() : null;
+  const ch = startFen ? new Chess(startFen) : new Chess();
+  const startTurn = ch.turn();
   const movesUci: string[] = [];
   const clocks: Array<number | null> = [];
   const timeSpent: Array<number | null> = [];
@@ -150,7 +153,7 @@ function parsePgnWithClocks(pgnText: string): {
       if (clk !== null && clocks.length > 0 && clocks[clocks.length - 1] === null) {
         const idx = clocks.length - 1;
         clocks[idx] = clk;
-        const movedColor = idx % 2 === 0 ? 'w' : 'b';
+        const movedColor = (idx % 2 === 0) === (startTurn === 'w') ? 'w' : 'b';
         if (prevClk[movedColor] !== null) {
           timeSpent[idx] = Math.round(Math.max(0, prevClk[movedColor]! - clk + incTime) * 10) / 10;
         } else if (baseTime !== null) {
@@ -175,7 +178,7 @@ function parsePgnWithClocks(pgnText: string): {
   }
 
   if (movesUci.length === 0) throw new Error('Could not parse any legal moves from that PGN.');
-  return { meta, movesUci, clocks, timeSpent, ecoUrl: headers.ECOUrl || headers.Opening || null };
+  return { meta, movesUci, clocks, timeSpent, ecoUrl: headers.ECOUrl || headers.Opening || null, startFen };
 }
 
 function terminalRaw(ch: Chess): RawEngineLine {
@@ -445,18 +448,24 @@ export async function runBrowserReview(
 ): Promise<FullReview> {
   const t0 = performance.now();
   const cfg = BROWSER_PRESETS[settings.preset] || BROWSER_PRESETS.balanced;
-  const { meta, movesUci, clocks, timeSpent, ecoUrl } = parsePgnWithClocks(pgnText);
+  const { meta, movesUci, clocks, timeSpent, ecoUrl, startFen } = parsePgnWithClocks(pgnText);
   const n = movesUci.length;
 
   onProgress(0.03, 'Loading 3,865 ECO openings & Stockfish 19 WASM...');
   const bookMap = await loadOpeningsBook();
-  const { isBook, ecoAfter, canonical } = classifyGameBook(bookMap, movesUci, meta.eco, ecoUrl);
-  const { phases, transitions } = detectGamePhases(movesUci);
+  const { isBook, ecoAfter, canonical } = startFen
+    ? {
+        isBook: movesUci.map(() => false),
+        ecoAfter: movesUci.map(() => null),
+        canonical: null,
+      }
+    : classifyGameBook(bookMap, movesUci, meta.eco, ecoUrl);
+  const { phases, transitions } = detectGamePhases(movesUci, startFen || undefined);
 
   const fens: string[] = [];
   const forcedFlags: boolean[] = [];
   const sanMoves: string[] = [];
-  const ch = new Chess();
+  const ch = startFen ? new Chess(startFen) : new Chess();
   fens.push(ch.fen());
   for (const u of movesUci) {
     forcedFlags.push(ch.moves().length === 1);

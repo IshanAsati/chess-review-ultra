@@ -358,7 +358,8 @@ export const EndgamesPanel: React.FC<Props> = ({ prefs, onToast }) => {
     );
   }
 
-  const nextItem = items[(items.findIndex((i) => i.id === active.id) + 1) % items.length];
+  const pool = visible.length > 0 ? visible : items;
+  const nextItem = pool[(Math.max(0, pool.findIndex((i) => i.id === active.id)) + 1) % pool.length];
 
   return (
     <div className="train-workspace">

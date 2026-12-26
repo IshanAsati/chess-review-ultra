@@ -77,6 +77,41 @@ import { TrendsModal } from './components/TrendsModal';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const THEME_ORDER: BoardTheme[] = ['green', 'wood', 'blue', 'slate'];
 const PREFS_KEY = 'crl_prefs_v1';
+const REVIEW_SETTINGS_KEY = 'crl_review_settings_v1';
+const VALID_ENGINES: EngineType[] = ['hybrid', 'lc0', 'stockfish', 'wasm', 'hybrid-wasm'];
+const VALID_PRESETS: PresetKey[] = ['fast', 'balanced', 'deep', 'ultra'];
+const VALID_BIASES: BiasMode[] = ['chesscom', 'engine', 'lichess'];
+const VALID_STRICTNESS: Strictness[] = ['chesscom', 'strict', 'generous'];
+
+interface SavedReviewSettings {
+  engineType: EngineType | null;
+  preset: PresetKey;
+  biasMode: BiasMode;
+  strictness: Strictness;
+  onlineTb7: boolean;
+}
+
+function loadReviewSettings(): SavedReviewSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(REVIEW_SETTINGS_KEY) || '{}');
+    const engineType = VALID_ENGINES.includes(raw.engineType) ? (raw.engineType as EngineType) : null;
+    const preset = VALID_PRESETS.includes(raw.preset) ? (raw.preset as PresetKey) : 'balanced';
+    const biasMode = VALID_BIASES.includes(raw.biasMode) ? (raw.biasMode as BiasMode) : 'chesscom';
+    const strictness = VALID_STRICTNESS.includes(raw.strictness) ? (raw.strictness as Strictness) : 'chesscom';
+    const onlineTb7 = typeof raw.onlineTb7 === 'boolean' ? raw.onlineTb7 : true;
+    return { engineType, preset, biasMode, strictness, onlineTb7 };
+  } catch {
+    return { engineType: null, preset: 'balanced', biasMode: 'chesscom', strictness: 'chesscom', onlineTb7: true };
+  }
+}
+
+function persistReviewSettings(settings: Omit<SavedReviewSettings, 'engineType'> & { engineType: EngineType }): void {
+  try {
+    localStorage.setItem(REVIEW_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface VariationMove {
   uci: string;
@@ -184,11 +219,65 @@ export function App() {
     });
   }, []);
 
-  const [engineType, setEngineType] = useState<EngineType>('wasm');
-  const [preset, setPreset] = useState<PresetKey>('fast');
-  const [biasMode, setBiasMode] = useState<BiasMode>('chesscom');
-  const [strictness, setStrictness] = useState<Strictness>('chesscom');
-  const [onlineTb7, setOnlineTb7] = useState(true);
+  const initialReviewSettingsRef = useRef<SavedReviewSettings | null>(null);
+  if (initialReviewSettingsRef.current === null) {
+    initialReviewSettingsRef.current = loadReviewSettings();
+  }
+  const hasSavedEngineRef = useRef<boolean>(initialReviewSettingsRef.current.engineType !== null);
+  const [engineType, setEngineTypeState] = useState<EngineType>(initialReviewSettingsRef.current.engineType ?? 'hybrid-wasm');
+  const [preset, setPresetState] = useState<PresetKey>(initialReviewSettingsRef.current.preset);
+  const [biasMode, setBiasModeState] = useState<BiasMode>(initialReviewSettingsRef.current.biasMode);
+  const [strictness, setStrictnessState] = useState<Strictness>(initialReviewSettingsRef.current.strictness);
+  const [savedBiasMode, setSavedBiasMode] = useState<BiasMode>(initialReviewSettingsRef.current.biasMode);
+  const [savedStrictness, setSavedStrictness] = useState<Strictness>(initialReviewSettingsRef.current.strictness);
+  const [onlineTb7, setOnlineTb7State] = useState<boolean>(initialReviewSettingsRef.current.onlineTb7);
+
+  const reviewPrefsRef = useRef({
+    engineType: initialReviewSettingsRef.current.engineType ?? 'hybrid-wasm',
+    preset: initialReviewSettingsRef.current.preset,
+    biasMode: initialReviewSettingsRef.current.biasMode,
+    strictness: initialReviewSettingsRef.current.strictness,
+    onlineTb7: initialReviewSettingsRef.current.onlineTb7,
+  });
+
+  const setEngineType = useCallback((next: EngineType) => {
+    hasSavedEngineRef.current = true;
+    setEngineTypeState(next);
+    reviewPrefsRef.current = { ...reviewPrefsRef.current, engineType: next };
+    persistReviewSettings(reviewPrefsRef.current);
+  }, []);
+
+  const setPreset = useCallback((next: PresetKey) => {
+    setPresetState(next);
+    reviewPrefsRef.current = { ...reviewPrefsRef.current, preset: next };
+    persistReviewSettings(reviewPrefsRef.current);
+  }, []);
+
+  const setBiasMode = useCallback((next: BiasMode) => {
+    setSavedBiasMode(next);
+    setBiasModeState(next);
+    reviewPrefsRef.current = { ...reviewPrefsRef.current, biasMode: next };
+    persistReviewSettings(reviewPrefsRef.current);
+  }, []);
+
+  const setStrictness = useCallback((next: Strictness) => {
+    setSavedStrictness(next);
+    setStrictnessState(next);
+    reviewPrefsRef.current = { ...reviewPrefsRef.current, strictness: next };
+    persistReviewSettings(reviewPrefsRef.current);
+  }, []);
+
+  const setOnlineTb7 = useCallback((next: boolean) => {
+    setOnlineTb7State(next);
+    reviewPrefsRef.current = { ...reviewPrefsRef.current, onlineTb7: next };
+    persistReviewSettings(reviewPrefsRef.current);
+  }, []);
+
+  const effectiveEngineType: EngineType = useMemo(() => {
+    if (backendOnline) return engineType;
+    if (engineType === 'wasm' || engineType === 'stockfish') return 'wasm';
+    return 'hybrid-wasm';
+  }, [backendOnline, engineType]);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -228,7 +317,7 @@ export function App() {
     openRetryMove: () => {},
   });
 
-  // Auto-detect local Python backend (RTX 4050 Lc0 + SF19); default to fast SF19 WASM (~4s) on static Vercel hosting!
+  // Auto-detect local Python backend (RTX 4050 Lc0 + SF19); never overwrite saved user engine/preset choices!
   useEffect(() => {
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), 1400);
@@ -238,15 +327,17 @@ export function App() {
         if (data && data.status === 'ok') {
           setHealth(data);
           setBackendOnline(true);
-          setEngineType((data.default_engine as EngineType) || 'hybrid');
+          if (!hasSavedEngineRef.current) {
+            const defEng = (data.default_engine as EngineType) || 'hybrid';
+            setEngineTypeState(defEng);
+            reviewPrefsRef.current = { ...reviewPrefsRef.current, engineType: defEng };
+          }
         } else {
           setBackendOnline(false);
-          setEngineType('wasm');
         }
       })
       .catch(() => {
         setBackendOnline(false);
-        setEngineType('wasm');
       })
       .finally(() => window.clearTimeout(timer));
   }, []);
@@ -459,8 +550,8 @@ export function App() {
     setCustomFilter(null);
     setMoveFilter('all');
 
-    const useBrowser = engineType === 'wasm' || engineType === 'hybrid-wasm' || !backendOnline;
-    const browserEngType: EngineType = engineType === 'wasm' ? 'wasm' : 'hybrid-wasm';
+    const useBrowser = effectiveEngineType === 'wasm' || effectiveEngineType === 'hybrid-wasm' || !backendOnline;
+    const browserEngType: EngineType = effectiveEngineType === 'wasm' ? 'wasm' : 'hybrid-wasm';
 
     try {
       if (useBrowser) {
@@ -474,8 +565,8 @@ export function App() {
           {
             engine_type: browserEngType,
             preset,
-            bias_mode: biasMode,
-            strictness,
+            bias_mode: savedBiasMode,
+            strictness: savedStrictness,
             white_rating_override: null,
             black_rating_override: null,
             threads: null,
@@ -499,9 +590,9 @@ export function App() {
 
       setProgressMsg(
         `Parsing PGN & initializing ${
-          engineType === 'hybrid'
+          effectiveEngineType === 'hybrid'
             ? 'Hybrid ULTRA (SF19 + Lc0 CUDA12 Oracle)'
-            : engineType === 'lc0'
+            : effectiveEngineType === 'lc0'
             ? 'Lc0 CUDA12 GPU'
             : 'Stockfish 19'
         }...`
@@ -511,7 +602,7 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           pgn,
-          settings: { engine_type: engineType, preset, bias_mode: biasMode, strictness, online_tb7: onlineTb7, use_cache: true },
+          settings: { engine_type: effectiveEngineType, preset, bias_mode: savedBiasMode, strictness: savedStrictness, online_tb7: onlineTb7, use_cache: true },
         }),
         signal: ctrl.signal,
       });
@@ -569,9 +660,9 @@ export function App() {
     if (!data) data = await getLocalReview(id);
     if (data) {
       setReview(data);
-      setBiasMode(data.settings.bias_mode);
-      setStrictness(data.settings.strictness);
-      setPreset(data.settings.preset);
+      // Display the loaded review's active classification mode without clobbering saved New Review preferences
+      setBiasModeState(data.settings.bias_mode);
+      setStrictnessState(data.settings.strictness);
       setCurrentPly(0);
       setVariations([]);
       setActiveVarId(null);
@@ -737,7 +828,7 @@ export function App() {
 
     const run = async () => {
       try {
-        if (engineType === 'wasm' || engineType === 'hybrid-wasm' || !backendOnline) {
+        if (effectiveEngineType === 'wasm' || effectiveEngineType === 'hybrid-wasm' || !backendOnline) {
           const finalLines = await analyzePositionBrowser(activeMovesUci, engineMultiPv, 600000, 20, {
             signal: ctrl.signal,
             onUpdate: (pvs, meta) => {
@@ -755,9 +846,9 @@ export function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             moves_uci: activeMovesUci,
-            engine_type: engineType,
+            engine_type: effectiveEngineType,
             multipv: engineMultiPv,
-            nodes: engineType === 'lc0' ? 4_000 : 2_000_000,
+            nodes: effectiveEngineType === 'lc0' ? 4_000 : 2_000_000,
             depth: 22,
           }),
           signal: ctrl.signal,
@@ -781,7 +872,7 @@ export function App() {
       window.clearTimeout(t);
       ctrl.abort();
     };
-  }, [activePage, review, engineOn, analyzing, activeMovesKey, activeFen, engineMultiPv, engineType, backendOnline, puzzleMove, puzzleStatus]);
+  }, [activePage, review, engineOn, analyzing, activeMovesKey, activeFen, engineMultiPv, effectiveEngineType, backendOnline, puzzleMove, puzzleStatus]);
 
   // Add or fork a move sequence into the nested variation tree!
   const applyMovesToVariation = useCallback(
@@ -848,6 +939,7 @@ export function App() {
     setCurrentPly(mv.ply);
     setActiveVarId(null);
     setActiveVarIdx(-1);
+    setCoachHighlight(null);
     setPuzzleMove(mv);
     setPuzzleStatus('idle');
     setPuzzleHint(false);
@@ -1000,7 +1092,7 @@ export function App() {
       return [currentMove.best_move_uci.slice(0, 2), currentMove.best_move_uci.slice(2, 4)];
     }
     return null;
-  }, [hoverPvUci, puzzleMove, puzzleHint, puzzleStatus, engineOn, activeVarMove, livePvs, currentMove]);
+  }, [hoverPvUci, puzzleMove, puzzleHint, puzzleHintStep, puzzleStatus, engineOn, activeVarMove, livePvs, currentMove]);
 
   const threatArrow: [string, string] | null = useMemo(() => {
     if (activeVarMove || puzzleMove || !currentMove?.threat_uci) return null;
@@ -1216,12 +1308,12 @@ export function App() {
       if (n.includes('stockfish')) return 'SF19 NNUE';
       return review.engine_name;
     }
-    if (!backendOnline) return engineType === 'wasm' ? 'SF19 WASM' : 'SF19 + Lc0';
-    if (engineType === 'hybrid-wasm') return 'SF19 + Lc0';
-    if (engineType === 'wasm') return 'SF19 WASM';
+    if (!backendOnline) return effectiveEngineType === 'wasm' ? 'SF19 WASM' : 'SF19 + Lc0';
+    if (effectiveEngineType === 'hybrid-wasm') return 'SF19 + Lc0';
+    if (effectiveEngineType === 'wasm') return 'SF19 WASM';
     if (health?.engine_name?.toLowerCase().includes('hybrid')) return 'SF19 + Lc0';
     return health?.engine_name || 'SF19 + Lc0';
-  }, [review, backendOnline, engineType, health]);
+  }, [review, backendOnline, effectiveEngineType, health]);
 
   const avatarCode = useMemo(() => {
     const raw = (review?.engine_name || '').toLowerCase();
@@ -1370,18 +1462,20 @@ export function App() {
               theme={theme}
               lastMove={lastMove}
               bestArrow={
-                coachHighlight
+                puzzleMove
+                  ? bestArrow
+                  : coachHighlight
                   ? null
                   : effectiveArrowMode === 'coach'
                   ? null
                   : bestArrow
               }
               threatArrow={
-                coachHighlight || effectiveArrowMode === 'best' ? null : threatArrow
+                puzzleMove || coachHighlight || effectiveArrowMode === 'best' ? null : threatArrow
               }
               extraShapes={extraCoachShapes}
               badge={boardBadge}
-              showArrows={effectiveArrowMode !== 'off' || Boolean(coachHighlight)}
+              showArrows={Boolean(puzzleMove) || effectiveArrowMode !== 'off' || Boolean(coachHighlight)}
               showCoords={prefs.showCoords}
               showDests={prefs.showDests}
               animDurationMs={prefs.fastAnim ? 105 : 175}
@@ -2248,13 +2342,13 @@ export function App() {
         onStartReview={startReview}
         onLoadHistory={loadHistoryItem}
         backendOnline={backendOnline}
-        engineType={engineType}
+        engineType={effectiveEngineType}
         setEngineType={setEngineType}
         preset={preset}
         setPreset={setPreset}
-        biasMode={biasMode}
+        biasMode={savedBiasMode}
         setBiasMode={setBiasMode}
-        strictness={strictness}
+        strictness={savedStrictness}
         setStrictness={setStrictness}
         onlineTb7={onlineTb7}
         setOnlineTb7={setOnlineTb7}
