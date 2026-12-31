@@ -24,6 +24,7 @@ interface Props {
   onChangeMultiPv: (n: number) => void;
   onPlayPvMoves: (pv: PVLine, upToIndex: number) => void;
   onHoverPv?: (uci: string | null) => void;
+  onHoverPvLine?: (pv: PVLine | null) => void;
 }
 
 function formatNodes(n: number): string {
@@ -60,6 +61,7 @@ export const EngineLinesDrawer: React.FC<Props> = ({
   onChangeMultiPv,
   onPlayPvMoves,
   onHoverPv,
+  onHoverPvLine,
 }) => {
   const lead = lines[0];
   const displayDepth = depth || lead?.depth || 0;
@@ -141,7 +143,13 @@ export const EngineLinesDrawer: React.FC<Props> = ({
       </div>
 
       {expanded && !masked && (
-        <div className="engine-drawer-body" onMouseLeave={() => onHoverPv?.(null)}>
+        <div
+          className="engine-drawer-body"
+          onMouseLeave={() => {
+            onHoverPv?.(null);
+            onHoverPvLine?.(null);
+          }}
+        >
           {lines.length === 0 ? (
             <div className="eng-empty">
               {isPausedReview
@@ -159,7 +167,10 @@ export const EngineLinesDrawer: React.FC<Props> = ({
               <div
                 key={`${pv.rank}-${pv.uci}`}
                 className="eng-pv-line"
-                onMouseEnter={() => onHoverPv?.(pv.uci || null)}
+                onMouseEnter={() => {
+                  onHoverPv?.(pv.uci || null);
+                  onHoverPvLine?.(pv);
+                }}
               >
                 <button
                   className={`eng-pv-score ${evalPillClass(pv)}`}

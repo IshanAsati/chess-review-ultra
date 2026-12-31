@@ -38,6 +38,11 @@ import {
   runBrowserReview,
 } from './engine/browserReview';
 import { buildCoachShapes, type CoachArrowShape } from './engine/coach';
+import {
+  buildProOverlays,
+  DEFAULT_PRO_OVERLAY_TOGGLES,
+  type ProOverlayToggles,
+} from './engine/proOverlays';
 import { getLocalReview, saveLocalReview } from './engine/storage';
 import { buildRepertoireTranspositionMap, epdFromFen, loadCustomRepertoires } from './training/srs';
 import type { Repertoire, TrainSubTab } from './training/types';
@@ -61,6 +66,7 @@ import {
 } from './types';
 import { playMoveSound } from './sound';
 import { BotsView } from './components/BotsView';
+import { BoardOverlaySVG } from './components/BoardOverlaySVG';
 import { ChessBoardView } from './components/ChessBoardView';
 import { ClassIcon } from './components/ClassIcon';
 import { CommandPalette } from './components/CommandPalette';
@@ -79,6 +85,21 @@ import { TrendsModal } from './components/TrendsModal';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const THEME_ORDER: BoardTheme[] = ['green', 'wood', 'blue', 'slate'];
 const PREFS_KEY = 'crl_prefs_v1';
+const OVERLAY_LAYERS_KEY = 'crl_overlay_layers_v1';
+
+function loadOverlayLayers(): ProOverlayToggles {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OVERLAY_LAYERS_KEY) || '{}');
+    return {
+      cage: typeof raw.cage === 'boolean' ? raw.cage : DEFAULT_PRO_OVERLAY_TOGGLES.cage,
+      boxes: typeof raw.boxes === 'boolean' ? raw.boxes : DEFAULT_PRO_OVERLAY_TOGGLES.boxes,
+      lines: typeof raw.lines === 'boolean' ? raw.lines : DEFAULT_PRO_OVERLAY_TOGGLES.lines,
+      best: typeof raw.best === 'boolean' ? raw.best : DEFAULT_PRO_OVERLAY_TOGGLES.best,
+    };
+  } catch {
+    return { ...DEFAULT_PRO_OVERLAY_TOGGLES };
+  }
+}
 const REVIEW_SETTINGS_KEY = 'crl_review_settings_v1';
 const VALID_ENGINES: EngineType[] = ['hybrid', 'lc0', 'stockfish', 'wasm', 'hybrid-wasm'];
 const VALID_PRESETS: PresetKey[] = ['fast', 'balanced', 'deep', 'ultra'];
@@ -301,8 +322,23 @@ export function App() {
   const [livePvs, setLivePvs] = useState<PVLine[] | null>(null);
   const [liveMeta, setLiveMeta] = useState<{ depth: number; nodes: number; nps: number }>({ depth: 0, nodes: 0, nps: 0 });
   const [liveLoading, setLiveLoading] = useState(false);
-  const [hoverPvUci, setHoverPvUci] = useState<string | null>(null);
+  const [hoverPvLine, setHoverPvLine] = useState<PVLine | null>(null);
+  const hoverPvUci = hoverPvLine?.uci ?? null;
+  const [overlayLayers, setOverlayLayers] = useState<ProOverlayToggles>(loadOverlayLayers);
+  const [focusedOverlayId, setFocusedOverlayId] = useState<string | null>(null);
   const liveAbortRef = useRef<AbortController | null>(null);
+
+  const toggleOverlayLayer = useCallback((key: keyof ProOverlayToggles) => {
+    setOverlayLayers((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(OVERLAY_LAYERS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
 
   const [puzzleMove, setPuzzleMove] = useState<MoveReview | null>(null);
   const [puzzleStatus, setPuzzleStatus] = useState<'idle' | 'solved' | 'wrong' | 'failed'>('idle');
@@ -385,7 +421,7 @@ export function App() {
       setPuzzleHintStep(0);
       setPuzzleTries(0);
       setPuzzleWrongMsg('');
-      setHoverPvUci(null);
+      setHoverPvLine(null);
       if (flipTo) setFlipped(flipTo === 'black');
       setCurrentPly((prev) => {
         if (!review) return 0;
@@ -842,7 +878,7 @@ export function App() {
     liveAbortRef.current = ctrl;
     setLiveLoading(true);
     setLivePvs(null);
-    setHoverPvUci(null);
+    setHoverPvLine(null);
     setLiveMeta({ depth: 0, nodes: 0, nps: 0 });
 
     const run = async () => {
@@ -965,7 +1001,7 @@ export function App() {
     setPuzzleHintStep(0);
     setPuzzleTries(0);
     setPuzzleWrongMsg('');
-    setHoverPvUci(null);
+    setHoverPvLine(null);
     setFlipped(mv.color === 'black');
   }, []);
 
@@ -1132,9 +1168,32 @@ export function App() {
     return undefined;
   }, [activeVarMove, puzzleMove, currentMove, coachHighlight, effectiveArrowMode, allCoachShapes]);
 
+  const isPuzzleUnsolved = Boolean(puzzleMove && puzzleStatus !== 'solved' && puzzleStatus !== 'failed');
+  const proOverlays = useMemo(
+    () =>
+      buildProOverlays({
+        move: currentMove,
+        fen: activeFen,
+        showAll: showArrows && effectiveArrowMode !== 'off',
+        toggles: {
+          cage: overlayLayers.cage,
+          boxes: overlayLayers.boxes && effectiveArrowMode !== 'best',
+          lines: overlayLayers.lines && effectiveArrowMode !== 'best',
+          best: overlayLayers.best && effectiveArrowMode !== 'coach',
+        },
+        hoverPvLine: isPuzzleUnsolved ? null : hoverPvLine,
+        isPuzzleUnsolved,
+        isExploringVariation: Boolean(activeVarMove),
+        coachHighlight,
+      }),
+    [currentMove, activeFen, showArrows, effectiveArrowMode, overlayLayers, hoverPvLine, isPuzzleUnsolved, activeVarMove, coachHighlight],
+  );
+  const useProOverlay = Boolean(review) && !puzzleMove && (!activeVarMove || Boolean(hoverPvLine && !isPuzzleUnsolved));
+
   // Reset per-move visual explanation focus whenever the player navigates
   useEffect(() => {
     setCoachHighlight(null);
+    setFocusedOverlayId(null);
   }, [currentPly, review?.id]);
 
   // Game Review Course / Repertoire Deviation Check (matches Chess.com Course Check!)
@@ -1539,7 +1598,9 @@ export function App() {
               theme={theme}
               lastMove={lastMove}
               bestArrow={
-                puzzleMove
+                useProOverlay
+                  ? null
+                  : puzzleMove
                   ? bestArrow
                   : coachHighlight
                   ? null
@@ -1548,11 +1609,11 @@ export function App() {
                   : bestArrow
               }
               threatArrow={
-                puzzleMove || coachHighlight || effectiveArrowMode === 'best' ? null : threatArrow
+                useProOverlay || puzzleMove || coachHighlight || effectiveArrowMode === 'best' ? null : threatArrow
               }
-              extraShapes={extraCoachShapes}
+              extraShapes={useProOverlay ? undefined : extraCoachShapes}
               badge={boardBadge}
-              showArrows={Boolean(puzzleMove) || effectiveArrowMode !== 'off' || Boolean(coachHighlight)}
+              showArrows={useProOverlay ? false : Boolean(puzzleMove) || effectiveArrowMode !== 'off' || Boolean(coachHighlight)}
               showCoords={prefs.showCoords}
               showDests={prefs.showDests}
               animDurationMs={prefs.fastAnim ? 105 : 175}
@@ -1560,6 +1621,18 @@ export function App() {
               snapKey={retrySnapKey}
               interactive={Boolean(review)}
               onUserMove={handleUserMove}
+              overlay={
+                useProOverlay ? (
+                  <BoardOverlaySVG
+                    model={proOverlays.model}
+                    orientation={flipped ? 'black' : 'white'}
+                    boxes={proOverlays.boxes}
+                    escapeTicks={proOverlays.escapeTicks}
+                    sequence={proOverlays.sequence}
+                    focusedId={focusedOverlayId}
+                  />
+                ) : null
+              }
             />
             {pendingPromo && (
               <PromotionModal
@@ -1650,6 +1723,53 @@ export function App() {
               <FlipVertical2 size={16} />
             </button>
           </div>
+          {review && !puzzleMove && (
+            <div className="pro-overlay-strip">
+              <div className="hr-layer-chips" role="group" aria-label="Board overlay layers">
+                {(
+                  [
+                    { key: 'cage', label: 'Cage', dot: '#dc4446' },
+                    { key: 'boxes', label: 'Boxes', dot: '#dcb360' },
+                    { key: 'lines', label: 'Lines', dot: '#4ea8de' },
+                    { key: 'best', label: 'Best', dot: '#2fb350' },
+                  ] as const
+                ).map((layer) => (
+                  <button
+                    key={layer.key}
+                    type="button"
+                    className={`hr-layer-chip ${overlayLayers[layer.key] && showArrows ? 'active' : ''}`}
+                    aria-pressed={overlayLayers[layer.key] && showArrows}
+                    onClick={() => {
+                      if (!showArrows) setShowArrows(true);
+                      toggleOverlayLayer(layer.key);
+                    }}
+                  >
+                    <span className="hr-layer-dot" style={{ background: layer.dot }} />
+                    {layer.label}
+                  </button>
+                ))}
+              </div>
+              {proOverlays.legend.length > 0 && (
+                <div className="pro-overlay-legend" onMouseLeave={() => setFocusedOverlayId(null)}>
+                  {proOverlays.legend.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`pro-legend-pill ${focusedOverlayId === item.id ? 'active' : ''}`}
+                      onMouseEnter={() => setFocusedOverlayId(item.id)}
+                      onFocus={() => setFocusedOverlayId(item.id)}
+                      onBlur={() => setFocusedOverlayId(null)}
+                      onClick={() => setFocusedOverlayId((prev) => (prev === item.id ? null : item.id))}
+                      title="Hover or click to spotlight on the board"
+                    >
+                      <span className="hr-layer-dot" style={{ background: item.color }} />
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         <aside className="sidebar">
@@ -1757,7 +1877,7 @@ export function App() {
                   setEngineExpanded(true);
                 }}
                 onPlayPvMoves={handlePlayPvMoves}
-                onHoverPv={setHoverPvUci}
+                onHoverPvLine={setHoverPvLine}
               />
 
               {/* Coach Speech Bubble Card / Variation Breadcrumb */}
@@ -2310,7 +2430,13 @@ export function App() {
                       <>
                         <div className="section-title">Engine Lines Before {currentMove.san}</div>
                         {currentMove.top_pvs.map((pv) => (
-                          <button key={pv.rank} className="pv-row clickable" onClick={() => previewBestLine(pv)}>
+                          <button
+                            key={pv.rank}
+                            className="pv-row clickable"
+                            onClick={() => previewBestLine(pv)}
+                            onMouseEnter={() => setHoverPvLine(pv)}
+                            onMouseLeave={() => setHoverPvLine(null)}
+                          >
                             <span className="pv-eval">{formatEvalText(pv)}</span>
                             <span className="pv-line">{pv.pv_san.join(' ')}</span>
                             <span className="pv-depth">d{pv.depth}</span>
