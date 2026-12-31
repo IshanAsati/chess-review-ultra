@@ -38,6 +38,19 @@
       ]
     },
     {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json" },
+        { "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }
+      ]
+    },
+    {
       "source": "/(openings|eco_lines|practice_lessons|lc0_policy_map|puzzles|puzzles_pack|repertoires|endgames)\\.json",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=86400" }
@@ -45,6 +58,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/|stockfish/|models/|ort/|openings\\.json|eco_lines\\.json|practice_lessons\\.json|lc0_policy_map\\.json|puzzles\\.json|puzzles_pack\\.json|repertoires\\.json|endgames\\.json|assets/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|stockfish/|models/|ort/|icons/|sw\\.js|manifest\\.webmanifest|openings\\.json|eco_lines\\.json|practice_lessons\\.json|lc0_policy_map\\.json|puzzles\\.json|puzzles_pack\\.json|repertoires\\.json|endgames\\.json|assets/).*)", "destination": "/index.html" }
   ]
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
 import {
   BarChart3,
@@ -65,22 +65,35 @@ import {
   type Strictness,
 } from './types';
 import { playMoveSound } from './sound';
-import { BotsView } from './components/BotsView';
 import { BoardOverlaySVG } from './components/BoardOverlaySVG';
 import { ChessBoardView } from './components/ChessBoardView';
 import { ClassIcon } from './components/ClassIcon';
-import { CommandPalette } from './components/CommandPalette';
 import { EngineLinesDrawer } from './components/EngineLinesDrawer';
 import { EvalBar } from './components/EvalBar';
 import { EvalGraph } from './components/EvalGraph';
 import { HomeView } from './components/HomeView';
-import { HumanReviewView } from './components/HumanReviewView';
-import { ImportModal } from './components/ImportModal';
+import { OpeningExplorerCard } from './components/OpeningExplorerCard';
 import { PromotionModal } from './components/PromotionModal';
 import { ReviewSummaryPanel } from './components/ReviewSummaryPanel';
 import { SettingsModal, type UserPrefs } from './components/SettingsModal';
-import { TrainView } from './components/TrainView';
-import { TrendsModal } from './components/TrendsModal';
+
+// Lazy-loaded heavy routes & modals so the initial Home bundle stays small and fast.
+const BotsView = lazy(() => import('./components/BotsView').then((m) => ({ default: m.BotsView })));
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
+const HumanReviewView = lazy(() =>
+  import('./components/HumanReviewView').then((m) => ({ default: m.HumanReviewView })),
+);
+const ImportModal = lazy(() =>
+  import('./components/ImportModal').then((m) => ({ default: m.ImportModal })),
+);
+const TrainView = lazy(() =>
+  import('./components/TrainView').then((m) => ({ default: m.TrainView })),
+);
+const TrendsModal = lazy(() =>
+  import('./components/TrendsModal').then((m) => ({ default: m.TrendsModal })),
+);
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const THEME_ORDER: BoardTheme[] = ['green', 'wood', 'blue', 'slate'];
@@ -1537,16 +1550,20 @@ export function App() {
       )}
 
       {activePage === 'train' && (
-        <TrainView prefs={prefs} initialSubTab={trainSubTab} onToast={showToast} />
+        <Suspense fallback={<div className="route-fallback">Loading trainer…</div>}>
+          <TrainView prefs={prefs} initialSubTab={trainSubTab} onToast={showToast} />
+        </Suspense>
       )}
 
       {activePage === 'bots' && (
-        <BotsView
-          initialBotId={preselectBotId}
-          prefs={prefs}
-          onReviewGame={(pgn) => startReview(pgn)}
-          onToast={showToast}
-        />
+        <Suspense fallback={<div className="route-fallback">Loading bots…</div>}>
+          <BotsView
+            initialBotId={preselectBotId}
+            prefs={prefs}
+            onReviewGame={(pgn) => startReview(pgn)}
+            onToast={showToast}
+          />
+        </Suspense>
       )}
 
       {humanReviewMounted && (
@@ -1554,7 +1571,8 @@ export function App() {
           className="hr-page-host"
           style={{ display: activePage === 'review' && reviewMode === 'coach' ? 'flex' : 'none' }}
         >
-          <HumanReviewView
+          <Suspense fallback={<div className="route-fallback">Loading Coach Mode…</div>}>
+            <HumanReviewView
             prefs={prefs}
             backendOnline={backendOnline}
             initialPgn={lastReviewedPgn}
@@ -1585,6 +1603,7 @@ export function App() {
             onToast={showToast}
             active={activePage === 'review' && reviewMode === 'coach'}
           />
+          </Suspense>
         </div>
       )}
 
@@ -2529,6 +2548,39 @@ export function App() {
                     ) : (
                       <div className="empty-state">Step to any move or drag pieces on the board to analyze live.</div>
                     )}
+                    <OpeningExplorerCard
+                      fen={activeFen}
+                      ply={activeBranch ? activeBranch.basePly + activeVarIdx + 1 : currentPly}
+                      disabled={isPuzzleUnsolved}
+                      onSelectMove={(uci) => {
+                        if (uci.length >= 4) {
+                          const p = uci[4];
+                          const promo = p === 'q' || p === 'r' || p === 'b' || p === 'n' ? p : undefined;
+                          executeExploreOrPuzzleMove(uci.slice(0, 2), uci.slice(2, 4), promo);
+                        }
+                      }}
+                      onHoverMove={(uci) => {
+                        if (!uci || uci.length < 4) {
+                          setHoverPvLine(null);
+                          return;
+                        }
+                        setHoverPvLine({
+                          rank: 0,
+                          uci,
+                          san: uci,
+                          cp: null,
+                          mate: null,
+                          wdl_w: null,
+                          wdl_d: null,
+                          wdl_l: null,
+                          ep_mover: 0.5,
+                          pv_uci: [uci],
+                          pv_san: [],
+                          depth: 0,
+                          nodes: 0,
+                        });
+                      }}
+                    />
                   </div>
                 )}
               </div>
@@ -2538,29 +2590,37 @@ export function App() {
       </main>
       )}
 
-      <ImportModal
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        onStartReview={startReview}
-        onLoadHistory={loadHistoryItem}
-        backendOnline={backendOnline}
-        engineType={effectiveEngineType}
-        setEngineType={setEngineType}
-        preset={preset}
-        setPreset={setPreset}
-        biasMode={savedBiasMode}
-        setBiasMode={setBiasMode}
-        strictness={savedStrictness}
-        setStrictness={setStrictness}
-        onlineTb7={onlineTb7}
-        setOnlineTb7={setOnlineTb7}
-      />
-      <TrendsModal
-        open={trendsOpen}
-        onClose={() => setTrendsOpen(false)}
-        onLoadReview={loadHistoryItem}
-        backendOnline={backendOnline}
-      />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <ImportModal
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+            onStartReview={startReview}
+            onLoadHistory={loadHistoryItem}
+            backendOnline={backendOnline}
+            engineType={effectiveEngineType}
+            setEngineType={setEngineType}
+            preset={preset}
+            setPreset={setPreset}
+            biasMode={savedBiasMode}
+            setBiasMode={setBiasMode}
+            strictness={savedStrictness}
+            setStrictness={setStrictness}
+            onlineTb7={onlineTb7}
+            setOnlineTb7={setOnlineTb7}
+          />
+        </Suspense>
+      )}
+      {trendsOpen && (
+        <Suspense fallback={null}>
+          <TrendsModal
+            open={trendsOpen}
+            onClose={() => setTrendsOpen(false)}
+            onLoadReview={loadHistoryItem}
+            backendOnline={backendOnline}
+          />
+        </Suspense>
+      )}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -2568,23 +2628,27 @@ export function App() {
         onUpdate={updatePrefs}
       />
       {toastMsg && <div className="qol-toast">{toastMsg}</div>}
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        review={review}
-        onJumpToPly={(p) => goToPly(p)}
-        onFlip={() => setFlipped((v) => !v)}
-        onToggleSound={toggleMuted}
-        onToggleArrows={() => setShowArrows((v) => !v)}
-        onTheme={updateTheme}
-        onOpenImport={() => setImportOpen(true)}
-        onOpenTrends={() => setTrendsOpen(true)}
-        onOpenTrain={(tab) => {
-          setTrainSubTab(tab);
-          setActivePage('train');
-        }}
-        onExportPgn={handleExportPgn}
-      />
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            review={review}
+            onJumpToPly={(p) => goToPly(p)}
+            onFlip={() => setFlipped((v) => !v)}
+            onToggleSound={toggleMuted}
+            onToggleArrows={() => setShowArrows((v) => !v)}
+            onTheme={updateTheme}
+            onOpenImport={() => setImportOpen(true)}
+            onOpenTrends={() => setTrendsOpen(true)}
+            onOpenTrain={(tab) => {
+              setTrainSubTab(tab);
+              setActivePage('train');
+            }}
+            onExportPgn={handleExportPgn}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

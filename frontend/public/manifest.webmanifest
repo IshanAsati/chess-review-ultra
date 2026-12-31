@@ -1,0 +1,25 @@
+{
+  "name": "Chess Ultra",
+  "short_name": "Chess Ultra",
+  "description": "Local chess game review with Stockfish 19 and Lc0, 36 bots, opening explorer, and FSRS training.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#131211",
+  "theme_color": "#131211",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
