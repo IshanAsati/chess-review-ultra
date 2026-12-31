@@ -691,7 +691,8 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 /* =====================================================================
    Top Site Navigation + Home Hub + 20 Custom Bots Lobby & Match Arena
    ===================================================================== */
-.brand-and-nav { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand-and-nav { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 0 1 auto; }
+@media (max-width: 1240px) { .engine-pill { display: none; } }
 .brand-btn { background: transparent; border: none; color: inherit; cursor: pointer; padding: 0; }
 .site-nav {
   display: inline-flex; align-items: center; gap: 2px;
