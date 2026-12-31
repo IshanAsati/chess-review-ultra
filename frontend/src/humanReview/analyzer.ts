@@ -99,6 +99,8 @@ export interface AnalyzeOptions {
   stockfishUrl?: string;
   maxNodesPass1?: number;
   maxNodesPass2?: number;
+  bookFlags?: boolean[];
+  openings?: Array<{ eco: string; name: string } | null>;
   engineFactory?: () => EngineClient;
   policyFactory?: () => PolicyClient;
 }
@@ -321,6 +323,7 @@ interface BuildReportArgs {
   engines: Map<number, EngineAnalysis>;
   policy: PolicyResult;
   isBook: boolean;
+  opening?: { eco: string; name: string } | null;
   playerColor: Color;
   playerElo: number;
   pass: 1 | 2;
@@ -335,6 +338,7 @@ function buildReport(args: BuildReportArgs): PlyReport {
     engines,
     policy,
     isBook,
+    opening,
     playerColor,
     playerElo,
     pass,
@@ -473,7 +477,11 @@ function buildReport(args: BuildReportArgs): PlyReport {
     motifs,
     refutationPV,
   });
-  const coachText = verbalizeFactPacket(factPacket);
+  const coachText = isBook
+    ? opening?.name
+      ? `Standard theory in the ${opening.name}${opening.eco ? ` (${opening.eco})` : ''}.`
+      : 'Recognized opening book move.'
+    : verbalizeFactPacket(factPacket);
 
   const notes: string[] = [];
   if (
@@ -504,6 +512,8 @@ function buildReport(args: BuildReportArgs): PlyReport {
     playerColor,
     isPlayerMove: color === playerColor,
     isBook,
+    openingEco: opening?.eco ?? null,
+    openingName: opening?.name ?? null,
     phase,
     fenBefore,
     fenAfter,
@@ -696,7 +706,11 @@ export async function analyzeGame(options: AnalyzeOptions): Promise<AnalysisResu
     };
     emitHealth(health);
 
-    const bookFlags = moves.map((mv, i) => isBookMove(i + 1, mv.uci));
+    const bookFlags =
+      options.bookFlags && options.bookFlags.length === N
+        ? options.bookFlags
+        : moves.map((mv, i) => isBookMove(i + 1, mv.uci));
+    const openings = options.openings ?? [];
     const engines = new Map<number, EngineAnalysis>();
     const policies = new Map<number, PolicyResult>();
     const reportsByIndex: PlyReport[] = new Array(N);
@@ -735,6 +749,7 @@ export async function analyzeGame(options: AnalyzeOptions): Promise<AnalysisResu
           engines,
           policy: policies.get(index) ?? { probabilities: {}, source: 'none' },
           isBook: bookFlags[index],
+          opening: openings[index] ?? null,
           playerColor,
           playerElo,
           pass: 1,
@@ -811,6 +826,7 @@ export async function analyzeGame(options: AnalyzeOptions): Promise<AnalysisResu
         engines,
         policy: policies.get(index) ?? { probabilities: {}, source: 'none' },
         isBook: bookFlags[index],
+        opening: openings[index] ?? null,
         playerColor,
         playerElo,
         pass: criticalSet.has(index) ? 2 : 1,

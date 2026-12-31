@@ -71,7 +71,7 @@ export const EvalGraph: React.FC<Props> = ({
         {garbageBands.map((b, i) => (
           <rect key={i} x={b.x} y={0} width={b.w} height={H} fill="#0e0d0c" fillOpacity={0.14} />
         ))}
-        <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="#81b64c" strokeOpacity={0.55} strokeDasharray="3,3" strokeWidth={1} />
+        <line x1={0} y1={H / 2} x2={W} y2={H / 2} stroke="#dcb360" strokeOpacity={0.5} strokeDasharray="3,3" strokeWidth={1} />
         {mgX !== null && <line x1={mgX} y1={0} x2={mgX} y2={H} stroke="#fff" strokeOpacity={0.22} strokeWidth={1} />}
         {egX !== null && <line x1={egX} y1={0} x2={egX} y2={H} stroke="#fff" strokeOpacity={0.22} strokeWidth={1} />}
         <path d={pathD} fill="none" stroke="#9b9892" strokeWidth={1.3} />
@@ -84,16 +84,16 @@ export const EvalGraph: React.FC<Props> = ({
             </circle>
           );
         })}
-        <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#81b64c" strokeWidth={2} />
+        <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#dcb360" strokeWidth={2} />
         {points[currentPly] && (
-          <circle cx={points[currentPly].x} cy={points[currentPly].y} r={4.2} fill="#81b64c" stroke="#fff" strokeWidth={1.5} />
+          <circle cx={points[currentPly].x} cy={points[currentPly].y} r={4.2} fill="#dcb360" stroke="#131211" strokeWidth={1.5} />
         )}
       </svg>
 
       {/* Move-time sparkline strip */}
       {hasClocks && (
         <svg viewBox={`0 0 ${W} 18`} preserveAspectRatio="none" className="clock-sparkline" onClick={handleClick}>
-          <rect x={0} y={0} width={W} height={18} fill="#121419" />
+          <rect x={0} y={0} width={W} height={18} fill="#161412" />
           {moves.map((m, idx) => {
             const t = Math.min(maxTime, m.time_spent_seconds || 0);
             const bh = Math.max(1.5, (t / maxTime) * 15);
@@ -105,8 +105,8 @@ export const EvalGraph: React.FC<Props> = ({
                 : m.clock_seconds !== null && m.clock_seconds <= 30
                 ? '#e58f2a'
                 : m.color === 'white'
-                ? '#d6d3cd'
-                : '#34c759';
+                ? '#d6d0c4'
+                : '#dcb360';
             return (
               <rect
                 key={m.ply}

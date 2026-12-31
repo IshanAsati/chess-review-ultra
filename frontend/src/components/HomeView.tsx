@@ -1,135 +1,341 @@
-import React from 'react';
-import { ArrowRight, BookOpen, Brain, Cpu, Sparkles, Swords, Trophy } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Chess } from 'chess.js';
+import {
+  BarChart3,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  FlipVertical2,
+  Pause,
+  Play,
+  Sparkles,
+  Swords,
+} from 'lucide-react';
 import { BotAvatar } from '../bots/BotAvatar';
 import { loadBotRecords } from '../bots/botEngine';
 import { BOTS } from '../bots/botsData';
+import { listLocalHistory } from '../engine/storage';
+import type { BoardTheme, HistoryItem, MoveClass } from '../types';
 import type { TrainSubTab } from '../training/types';
+import { ChessBoardView } from './ChessBoardView';
+
+const OPERA_GAME_PGN = `[Event "Paris Opera Game"]
+[Site "Paris FRA"]
+[Date "1858.11.02"]
+[White "Paul Morphy"]
+[Black "Duke Karl / Count Isouard"]
+[WhiteElo "2500"]
+[BlackElo "1800"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
+8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8
+13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
+
+const KEY_ANNOTATIONS: Record<number, { cls: MoveClass; note: string }> = {
+  19: { cls: 'brilliant', note: 'Sacrifices the knight to crack open the black king.' },
+  21: { cls: 'great', note: 'Pins the knight on d7 and keeps every tempo.' },
+  25: { cls: 'best', note: 'Exchanges the rook to pile onto the pin.' },
+  31: { cls: 'brilliant', note: 'Queen deflection that forces mate on d8.' },
+  33: { cls: 'best', note: 'Back-rank checkmate with bishop and rook.' },
+};
+
+interface ShowcaseFrame {
+  ply: number;
+  fen: string;
+  label: string;
+  lastMove: [string, string] | null;
+  toSq: string | null;
+  bestArrow: [string, string] | null;
+}
+
+function buildOperaFrames(): ShowcaseFrame[] {
+  const ch = new Chess();
+  ch.loadPgn(OPERA_GAME_PGN);
+  const hist = ch.history({ verbose: true });
+  const replay = new Chess();
+  const frames: ShowcaseFrame[] = [
+    { ply: 0, fen: replay.fen(), label: 'Start position', lastMove: null, toSq: null, bestArrow: null },
+  ];
+  hist.forEach((mv, idx) => {
+    replay.move(mv);
+    const ply = idx + 1;
+    const mvNum = Math.floor(idx / 2) + 1;
+    const isWhite = idx % 2 === 0;
+    const nextMv = hist[idx + 1];
+    const hintArrow: [string, string] | null =
+      nextMv && KEY_ANNOTATIONS[ply + 1] ? [nextMv.from, nextMv.to] : null;
+    frames.push({
+      ply,
+      fen: replay.fen(),
+      label: `${mvNum}${isWhite ? '.' : '...'} ${mv.san}`,
+      lastMove: [mv.from, mv.to],
+      toSq: mv.to,
+      bestArrow: hintArrow,
+    });
+  });
+  return frames;
+}
 
 interface Props {
   backendOnline: boolean;
+  theme: BoardTheme;
+  showCoords: boolean;
   onPlayBots: (botId?: string) => void;
   onOpenReview: () => void;
+  onImportGame: () => void;
+  onReviewSample: (pgn: string) => void;
+  onLoadHistory: (id: string) => void;
   onOpenTrain: (tab?: TrainSubTab) => void;
   onOpenTrends: () => void;
 }
 
-export const HomeView: React.FC<Props> = ({ backendOnline, onPlayBots, onOpenReview, onOpenTrain, onOpenTrends }) => {
-  const featured = BOTS.filter((b) => b.featured);
-  const recs = loadBotRecords();
-  const totalWins = Object.values(recs).reduce((a, r) => a + r.w, 0);
-  const totalGames = Object.values(recs).reduce((a, r) => a + r.w + r.l + r.d, 0);
+export const HomeView: React.FC<Props> = ({
+  backendOnline,
+  theme,
+  showCoords,
+  onPlayBots,
+  onOpenReview,
+  onImportGame,
+  onReviewSample,
+  onLoadHistory,
+  onOpenTrain,
+  onOpenTrends,
+}) => {
+  const frames = useMemo(() => buildOperaFrames(), []);
+  const featured = useMemo(() => BOTS.filter((b) => b.featured), []);
+  const recs = useMemo(() => loadBotRecords(), []);
+  const [recent, setRecent] = useState<HistoryItem[]>([]);
+
+  // Start right on 10. Nxb5!! — calm, iconic chess immediately on load.
+  const [ply, setPly] = useState(19);
+  const [flipped, setFlipped] = useState(false);
+  const [playing, setPlaying] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    let alive = true;
+    listLocalHistory(5)
+      .then((items) => {
+        if (alive) setRecent(items);
+      })
+      .catch(() => {
+        // leave empty if IndexedDB is unavailable
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const isFinal = ply >= frames.length - 1;
+    const delay = isFinal ? 3600 : KEY_ANNOTATIONS[ply] ? 2400 : 1400;
+    const timer = window.setTimeout(() => {
+      setPly((p) => (p >= frames.length - 1 ? 18 : p + 1));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [playing, ply, frames.length]);
+
+  const frame = frames[ply] || frames[0];
+  const note = KEY_ANNOTATIONS[ply] || null;
+  const badge = note && frame.toSq ? { square: frame.toSq, cls: note.cls } : null;
+
+  const stepTo = (nextPly: number) => {
+    setPlaying(false);
+    setPly(Math.max(0, Math.min(frames.length - 1, nextPly)));
+  };
 
   return (
-    <div className="home-view">
-      <section className="home-hero">
-        <div className="hero-badge">
-          <Brain size={13} />
-          <span>
-            {backendOnline
-              ? 'Local Hybrid Ready · SF19 + Lc0 CUDA RTX 4050 + Browser ONNX'
-              : '100% In-Browser · Stockfish 19 WASM + Lc0 791556 ONNX'}
-          </span>
-        </div>
-        <h1>
-          Play <span className="grad-text">{BOTS.length} Bots &amp; Engines</span> &amp; Run{' '}
-          <span className="grad-green">Hybrid Game Reviews</span>
-        </h1>
-        <p className="hero-sub">
-          Challenge expressive SVG characters from <strong>150</strong> to <strong>3400</strong>, build custom bots, play{' '}
-          <strong>Stockfish 19 (UCI Elo)</strong> &amp; <strong>Lc0 791556</strong> directly, and drill with{' '}
-          <strong>FSRS spaced repetition</strong> + live Explorer + Gap Finder.
-        </p>
-        <div className="hero-ctas">
-          <button className="primary-btn lg" onClick={() => onPlayBots('hikaru')}>
-            <Swords size={18} /> Play Hikaru &amp; {BOTS.length - 1} More Bots
-          </button>
-          <button className="ghost-btn lg" onClick={onOpenReview}>
-            <Sparkles size={17} /> Open Game Review ULTRA <ArrowRight size={15} />
-          </button>
-          <button className="ghost-btn lg" onClick={() => onOpenTrain('repertoires')}>
-            <BookOpen size={17} /> Train: Repertoires &amp; Puzzles
-          </button>
-        </div>
+    <div className="home-studio">
+      <div className="home-studio-inner">
+        <section className="studio-hero">
+        <div className="studio-copy">
+          <h1 className="studio-title">
+            Chess Ultra
+            <span className="studio-tagline">Understand every move you play.</span>
+          </h1>
+          <p className="studio-desc">
+            Review games with {backendOnline ? 'Stockfish 19 and Lc0' : 'browser Stockfish 19 and Lc0'}, spar with 36
+            personality bots, and drill openings from your own mistakes.
+          </p>
 
-        <div className="hero-stats-strip">
-          <div>
-            <strong>{BOTS.length}</strong>
-            <span>Custom SVG Bots</span>
-          </div>
-          <div>
-            <strong>150–3400</strong>
-            <span>Rating Range</span>
-          </div>
-          <div>
-            <strong>SF19 + Lc0</strong>
-            <span>Browser Hybrid</span>
-          </div>
-          <div>
-            <strong>{totalWins}/{totalGames}</strong>
-            <span>Your Bot Wins</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="home-section">
-        <div className="home-sec-head">
-          <h2>Featured Challengers</h2>
-          <button className="ghost-btn sm" onClick={() => onPlayBots()}>
-            Browse All {BOTS.length} Bots <ArrowRight size={13} />
-          </button>
-        </div>
-        <div className="featured-bots-grid">
-          {featured.map((bot) => (
-            <button
-              key={bot.id}
-              className={`featured-bot-card ${bot.id === 'hikaru' ? 'hikaru-glow' : ''}`}
-              onClick={() => onPlayBots(bot.id)}
-            >
-              <BotAvatar bot={bot} size={74} expression={bot.id === 'hikaru' ? 'smug' : 'happy'} />
-              <div className="feat-info">
-                <div className="bot-name-row">
-                  {bot.title && <span className="bot-title-badge">{bot.title}</span>}
-                  <strong>{bot.name}</strong>
-                  <span className="rating-pill">{bot.rating}</span>
-                </div>
-                <p>&ldquo;{bot.tagline}&rdquo;</p>
-                <span className="feat-play-link">
-                  Play Now <ArrowRight size={12} />
-                </span>
-              </div>
+          <div className="studio-actions">
+            <button className="primary-btn lg" onClick={onImportGame}>
+              <Sparkles size={16} /> Review a game
             </button>
-          ))}
+            <button className="ghost-btn lg" onClick={() => onPlayBots('hikaru')}>
+              <Swords size={16} /> Play 36 bots
+            </button>
+          </div>
+
+          <nav className="studio-links" aria-label="Quick destinations">
+            <button type="button" onClick={() => onOpenTrain('repertoires')}>
+              <BookOpen size={14} /> Openings &amp; puzzles
+            </button>
+            <button type="button" onClick={onOpenTrends}>
+              <BarChart3 size={14} /> Multi-game trends
+            </button>
+          </nav>
+        </div>
+
+        <div className="studio-showcase">
+          <div className="studio-board-frame">
+            <ChessBoardView
+              fen={frame.fen}
+              orientation={flipped ? 'black' : 'white'}
+              theme={theme}
+              lastMove={frame.lastMove}
+              bestArrow={frame.bestArrow}
+              badge={badge}
+              showArrows={Boolean(frame.bestArrow)}
+              showCoords={showCoords}
+              showDests={false}
+              interactive={false}
+              animDurationMs={240}
+            />
+          </div>
+          <div className="studio-board-caption">
+            <div className="studio-caption-text">
+              <strong>Morphy vs. Duke Karl, 1858</strong>
+              <span>
+                {frame.label}
+                {note ? ` — ${note.note}` : ''}
+              </span>
+            </div>
+            <div className="studio-board-ctrls">
+              <button
+                type="button"
+                className="ctrl-btn"
+                onClick={() => stepTo(ply - 1)}
+                disabled={ply <= 0}
+                aria-label="Previous move"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                className="ctrl-btn"
+                onClick={() => setPlaying((v) => !v)}
+                aria-label={playing ? 'Pause showcase' : 'Play showcase'}
+              >
+                {playing ? <Pause size={14} /> : <Play size={14} />}
+              </button>
+              <button
+                type="button"
+                className="ctrl-btn"
+                onClick={() => stepTo(ply + 1)}
+                disabled={ply >= frames.length - 1}
+                aria-label="Next move"
+              >
+                <ChevronRight size={16} />
+              </button>
+              <button
+                type="button"
+                className="ctrl-btn"
+                onClick={() => setFlipped((v) => !v)}
+                aria-label="Flip board"
+              >
+                <FlipVertical2 size={14} />
+              </button>
+              <span className="ctrl-spacer" />
+              <button
+                type="button"
+                className="ghost-btn sm"
+                onClick={() => onReviewSample(OPERA_GAME_PGN)}
+              >
+                Analyze
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className="home-features-grid">
-        <button className="home-feat-card" onClick={onOpenReview}>
-          <Cpu size={20} className="brand-icon" />
-          <h3>Hybrid Browser Edition</h3>
-          <p>
-            Combines <strong>Stockfish 19 WASM (1.8 MB)</strong> tactical proofs with real{' '}
-            <strong>Lc0 791556 FP16 ONNX (WebGPU / WASM)</strong> policy priors, sharpness, entropy complexity, and
-            fortress detection.
-          </p>
-        </button>
-        <button className="home-feat-card" onClick={() => onOpenTrain('repertoires')}>
-          <BookOpen size={20} style={{ color: '#26c6be' }} />
-          <h3>Better-Than-Listudy Repertoires &amp; Puzzles</h3>
-          <p>
-            <strong>20 opening repertoires</strong> (FSRS + Explorer + Gap Finder), <strong>154 Lichess Practice lessons</strong>,{' '}
-            <strong>Coordinates speed drill</strong>, <strong>20,000 CC0 puzzles</strong>, and <strong>103 TB7 endgames</strong>.
-            Open-source data attributed to Lichess (CC0 / Practice), Listudy, Stockfish, and Lc0.
-          </p>
-        </button>
-        <button className="home-feat-card" onClick={onOpenTrends}>
-          <Trophy size={20} style={{ color: '#f7c548' }} />
-          <h3>Saved History &amp; Trends</h3>
-          <p>
-            Reviews persist in your browser&apos;s IndexedDB and track your accuracies, openings, Brilliant finds, and
-            blunder taxonomy over time.
-          </p>
-        </button>
+      <section className="studio-shelf">
+        <div className="studio-pane">
+          <div className="studio-pane-head">
+            <h2>Recent reviews</h2>
+            <button type="button" className="studio-head-link" onClick={onOpenReview}>
+              Open review
+            </button>
+          </div>
+          {recent.length > 0 ? (
+            <div className="studio-list">
+              {recent.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="studio-row"
+                  onClick={() => onLoadHistory(item.id)}
+                >
+                  <div className="studio-row-main">
+                    <strong>
+                      {item.white} vs. {item.black}
+                    </strong>
+                    <span>
+                      {item.opening_name || 'Analyzed game'} ({item.result})
+                    </span>
+                  </div>
+                  <div className="studio-row-metric">
+                    <strong>{item.white_acc.toFixed(0)}%</strong>
+                    <span>{item.black_acc.toFixed(0)}%</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="studio-empty">
+              <p>No saved games yet. Import from Chess.com or inspect Morphy&apos;s Opera Game to start your review history.</p>
+              <div className="row-btns">
+                <button type="button" className="ghost-btn sm" onClick={onImportGame}>
+                  Import from Chess.com
+                </button>
+                <button type="button" className="ghost-btn sm" onClick={() => onReviewSample(OPERA_GAME_PGN)}>
+                  Review Opera Game
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="studio-pane">
+          <div className="studio-pane-head">
+            <h2>Featured bots</h2>
+            <button type="button" className="studio-head-link" onClick={() => onPlayBots()}>
+              All 36 bots
+            </button>
+          </div>
+          <div className="studio-list">
+            {featured.map((bot) => {
+              const rec = recs[bot.id];
+              return (
+                <button
+                  key={bot.id}
+                  type="button"
+                  className="studio-row studio-bot-row"
+                  onClick={() => onPlayBots(bot.id)}
+                >
+                  <BotAvatar bot={bot} size={42} expression={bot.id === 'hikaru' ? 'smug' : 'happy'} />
+                  <div className="studio-row-main">
+                    <div className="studio-bot-line">
+                      {bot.title && <span className="bot-title-badge">{bot.title}</span>}
+                      <strong>{bot.name}</strong>
+                    </div>
+                    <span>{bot.style}</span>
+                  </div>
+                  <div className="studio-row-metric">
+                    <span className="rating-pill">{bot.rating}</span>
+                    {rec && <small>{rec.w}-{rec.d}-{rec.l}</small>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
+      </div>
     </div>
   );
 };

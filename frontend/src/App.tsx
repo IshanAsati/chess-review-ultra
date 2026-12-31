@@ -166,8 +166,10 @@ function loadPrefs(): UserPrefs {
 }
 
 export function App() {
-  const [activePage, setActivePage] = useState<'home' | 'bots' | 'review' | 'train' | 'human'>('home');
+  const [activePage, setActivePage] = useState<'home' | 'bots' | 'review' | 'train'>('home');
+  const [reviewMode, setReviewMode] = useState<'pro' | 'coach'>('pro');
   const [humanReviewMounted, setHumanReviewMounted] = useState(false);
+  const [lastReviewedPgn, setLastReviewedPgn] = useState<string | null>(null);
   const [trainSubTab, setTrainSubTab] = useState<TrainSubTab>('repertoires');
   const [preselectBotId, setPreselectBotId] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthInfo | null>(null);
@@ -449,8 +451,8 @@ export function App() {
         toggleMuted();
         return;
       }
-      // On Review page, handle full Chess.com navigation even if a select/button just had focus
-      if (activePage !== 'review' || !review) return;
+      // On Review page (Pro Engine), handle full Chess.com navigation even if a select/button just had focus
+      if (activePage !== 'review' || reviewMode !== 'pro' || !review) return;
       if (tag === 'SELECT') (e.target as HTMLElement).blur();
 
       if (e.key === 'ArrowRight') {
@@ -522,7 +524,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activePage, review, currentPly, activeBranch, activeVarIdx, muted, goToPly, jumpNextKeyMoment, jumpPrevKeyMoment, toggleMuted, importOpen, paletteOpen, trendsOpen, settingsOpen]);
+  }, [activePage, reviewMode, review, currentPly, activeBranch, activeVarIdx, muted, goToPly, jumpNextKeyMoment, jumpPrevKeyMoment, toggleMuted, importOpen, paletteOpen, trendsOpen, settingsOpen]);
 
   useEffect(() => {
     if (!autoPlaying || !review) return;
@@ -535,6 +537,8 @@ export function App() {
   }, [autoPlaying, currentPly, review, goToPly]);
 
   const startReview = async (pgn: string) => {
+    setReviewMode('pro');
+    setLastReviewedPgn(pgn);
     setActivePage('review');
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -1345,15 +1349,6 @@ export function App() {
             <button className={activePage === 'train' ? 'active' : ''} onClick={() => setActivePage('train')}>
               <BookOpen size={13} /> Train
             </button>
-            <button
-              className={activePage === 'human' ? 'active' : ''}
-              onClick={() => {
-                setHumanReviewMounted(true);
-                setActivePage('human');
-              }}
-            >
-              <Target size={13} /> Human Review
-            </button>
           </nav>
           <button
             className="engine-pill clickable-pill"
@@ -1365,7 +1360,7 @@ export function App() {
           </button>
         </div>
         <div className="topbar-controls">
-          {activePage === 'review' && review && (
+          {activePage === 'review' && reviewMode === 'pro' && review && (
             <>
               <select
                 className="compact-select"
@@ -1406,7 +1401,7 @@ export function App() {
           <button className="icon-pill-btn" onClick={() => setSettingsOpen(true)} title="Settings & Keyboard Shortcuts (?)">
             <Settings2 size={14} />
           </button>
-          {activePage === 'review' && review && (
+          {activePage === 'review' && reviewMode === 'pro' && review && (
             <button className="icon-pill-btn" onClick={handleExportPgn} title="Export annotated PGN">
               <Download size={14} />
             </button>
@@ -1435,11 +1430,22 @@ export function App() {
       {activePage === 'home' && (
         <HomeView
           backendOnline={backendOnline}
+          theme={prefs.theme}
+          showCoords={prefs.showCoords}
           onPlayBots={(botId) => {
             setPreselectBotId(botId || null);
             setActivePage('bots');
           }}
-          onOpenReview={() => setActivePage('review')}
+          onOpenReview={() => {
+            setReviewMode('pro');
+            setActivePage('review');
+          }}
+          onImportGame={() => {
+            setReviewMode('pro');
+            setImportOpen(true);
+          }}
+          onReviewSample={(pgn) => void startReview(pgn)}
+          onLoadHistory={(id) => void loadHistoryItem(id)}
           onOpenTrain={(tab) => {
             if (tab) setTrainSubTab(tab);
             setActivePage('train');
@@ -1464,18 +1470,43 @@ export function App() {
       {humanReviewMounted && (
         <div
           className="hr-page-host"
-          style={{ display: activePage === 'human' ? 'flex' : 'none' }}
+          style={{ display: activePage === 'review' && reviewMode === 'coach' ? 'flex' : 'none' }}
         >
           <HumanReviewView
             prefs={prefs}
             backendOnline={backendOnline}
+            initialPgn={lastReviewedPgn}
+            onOpenProReview={(pgn) => {
+              setReviewMode('pro');
+              void startReview(pgn);
+            }}
+            modeSwitch={
+              <div className="review-mode-seg" role="tablist" aria-label="Review mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  onClick={() => setReviewMode('pro')}
+                >
+                  Pro Engine
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={true}
+                  className="active"
+                >
+                  Coach Mode
+                </button>
+              </div>
+            }
             onToast={showToast}
-            active={activePage === 'human'}
+            active={activePage === 'review' && reviewMode === 'coach'}
           />
         </div>
       )}
 
-      {activePage === 'review' && (
+      {activePage === 'review' && reviewMode === 'pro' && (
       <main className="workspace">
         <section className="board-column">
           {renderPlayerStrip(topPlayer)}
@@ -1601,6 +1632,32 @@ export function App() {
         </section>
 
         <aside className="sidebar">
+          <div className="review-mode-bar">
+            <div className="review-mode-seg" role="tablist" aria-label="Review mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                className="active"
+              >
+                Pro Engine
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={false}
+                onClick={() => {
+                  if (review && !lastReviewedPgn) {
+                    setLastReviewedPgn(exportAnnotatedPgnBrowser(review));
+                  }
+                  setHumanReviewMounted(true);
+                  setReviewMode('coach');
+                }}
+              >
+                Coach Mode
+              </button>
+            </div>
+          </div>
           {!review ? (
             <div className="welcome-card">
               <div className="welcome-badge-row">

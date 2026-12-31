@@ -21,6 +21,7 @@ import {
   getChessComArchives,
   getChessComMonthlyGames,
 } from '../engine/chesscomApi';
+import { classifyGameBook, loadOpeningsBook } from '../engine/openings';
 import {
   analyzeGame,
   parsePgn,
@@ -58,6 +59,9 @@ const OPERA_GAME_PGN = `[Event "Paris Opera Game"]
 interface HumanReviewViewProps {
   prefs: UserPrefs;
   backendOnline?: boolean;
+  initialPgn?: string | null;
+  modeSwitch?: React.ReactNode;
+  onOpenProReview?: (pgn: string) => void;
   onToast: (msg: string) => void;
   active?: boolean;
 }
@@ -294,12 +298,12 @@ function HrEvalGraph({
               cy={p.y}
               r={2.8}
               fill={HR_CLASSIFICATION[p.cls].color}
-              stroke="#0f1115"
+              stroke="#131211"
               strokeWidth={0.8}
             />
           ) : null,
         )}
-        <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#34c759" strokeWidth={1.8} />
+        <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#dcb360" strokeWidth={1.8} />
       </svg>
     </div>
   );
@@ -415,6 +419,9 @@ function HealthPill({
 export function HumanReviewView({
   prefs,
   backendOnline = false,
+  initialPgn = null,
+  modeSwitch,
+  onOpenProReview,
   onToast,
   active = true,
 }: HumanReviewViewProps) {
@@ -466,6 +473,25 @@ export function HumanReviewView({
   const selectedPlyRef = useRef(0);
   const analyzedRef = useRef<{ pgn: string; color: 'w' | 'b'; elo: number } | null>(null);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+  const lastInitialPgnRef = useRef<string | null>(null);
+
+  // When switching from Pro Engine -> Coach Mode inside Review, share the active game PGN automatically.
+  useEffect(() => {
+    if (!initialPgn || initialPgn === lastInitialPgnRef.current) return;
+    lastInitialPgnRef.current = initialPgn;
+    setPgn(initialPgn);
+    setReports([]);
+    setResult(null);
+    setSelectedPly(0);
+    selectedPlyRef.current = 0;
+    setRecall(null);
+    setLlmTexts({});
+    setProgress(null);
+    setError(null);
+    setAutoPlaying(false);
+    setAnalysisState('idle');
+    setShowSetup(true);
+  }, [initialPgn]);
 
   const parsedPreview = useMemo(() => {
     try {
@@ -548,10 +574,29 @@ export function HumanReviewView({
     setProgress({ stage: 'init', pass: 1, completed: 0, total: 0 });
 
     try {
+      let bookFlags: boolean[] | undefined;
+      let openings: Array<{ eco: string; name: string } | null> | undefined;
+      try {
+        const parsedForBook = parsePgn(pgn);
+        const bookMap = await loadOpeningsBook();
+        const book = classifyGameBook(
+          bookMap,
+          parsedForBook.moves.map((m) => m.uci),
+          parsedForBook.headers.ECO || null,
+          parsedForBook.headers.ECOUrl || parsedForBook.headers.Opening || null,
+        );
+        bookFlags = book.isBook;
+        openings = book.ecoAfter;
+      } catch {
+        // fallback cleanly to analyzer's minimal built-in opening check
+      }
+
       const analysis = await analyzeGame({
         pgn,
         playerColor,
         playerElo,
+        bookFlags,
+        openings,
         signal: controller.signal,
         onPly: (report) => {
           pushReport(report);
@@ -1155,7 +1200,7 @@ export function HumanReviewView({
                 >
                   <span
                     className="hr-layer-dot"
-                    style={{ backgroundColor: on ? '#071b0c' : '#5a6272' }}
+                    style={{ backgroundColor: on ? layer.dot : '#5a6272' }}
                   />
                   {layer.label}
                 </button>
@@ -1176,21 +1221,23 @@ export function HumanReviewView({
 
       <aside className="sidebar">
         {!showingDesk ? (
-          <div className="hr-setup-card">
-            <div className="hr-setup-top">
-              <div className="welcome-badge-row">
-                {(['brilliant', 'great', 'best', 'mistake', 'blunder'] as const).map((c) => (
-                  <ClassIcon key={c} cls={c} size="md" />
-                ))}
+          <>
+            {modeSwitch && <div className="review-mode-bar">{modeSwitch}</div>}
+            <div className="hr-setup-card">
+              <div className="hr-setup-top">
+                <div className="welcome-badge-row">
+                  {(['book', 'brilliant', 'great', 'best', 'blunder'] as const).map((c) => (
+                    <ClassIcon key={c} cls={c} size="md" />
+                  ))}
+                </div>
+                <HealthPill health={health} onRecheck={() => void runHealth()} />
               </div>
-              <HealthPill health={health} onRecheck={() => void runHealth()} />
-            </div>
-            <div>
-              <h1 className="hr-setup-title">Human Review</h1>
-              <p className="hr-setup-sub">
-                Plain-English coaching with checkmate cages, threat rays, and turning-point drills tuned to your rating.
-              </p>
-            </div>
+              <div>
+                <h1 className="hr-setup-title">Coach Mode</h1>
+                <p className="hr-setup-sub">
+                  Plain-English feedback, 3,865 ECO book moves, checkmate cages, and turning-point drills tuned to your rating.
+                </p>
+              </div>
 
             <div className="hr-setup">
               <div className="hr-seg2" role="tablist" aria-label="Import source">
@@ -1408,10 +1455,22 @@ export function HumanReviewView({
                   </button>
                 )}
               </div>
+              {onOpenProReview && parsedPreview && (
+                <button
+                  type="button"
+                  className="studio-head-link"
+                  style={{ alignSelf: 'flex-start', marginTop: 2 }}
+                  onClick={() => onOpenProReview(pgn)}
+                >
+                  Run this game in Pro Engine instead
+                </button>
+              )}
             </div>
           </div>
+          </>
         ) : (
           <>
+            {modeSwitch && <div className="review-mode-bar">{modeSwitch}</div>}
             {/* Pinned Coach Bubble Card / Drill Box (mirrors Review tab) */}
             <div className="coach-card">
               {recall ? (
@@ -1488,13 +1547,18 @@ export function HumanReviewView({
                     <div className="coach-title-row">
                       {selectedReport ? (
                         <>
-                          <ClassIcon cls={HR_TO_MOVE_CLASS[selectedReport.classification]} size="sm" />
+                          <ClassIcon
+                            cls={selectedReport.isBook ? 'book' : HR_TO_MOVE_CLASS[selectedReport.classification]}
+                            size="sm"
+                          />
                           <span className="coach-move-heading">
                             {selectedReport.moveNumber}
                             {selectedReport.color === 'w' ? '.' : '...'} {selectedReport.played.san}
                           </span>
                           <span className="coach-meta-sub" style={{ marginTop: 0 }}>
-                            {HR_CLASSIFICATION[selectedReport.classification].label}
+                            {selectedReport.isBook
+                              ? selectedReport.openingEco || 'Book'
+                              : HR_CLASSIFICATION[selectedReport.classification].label}
                           </span>
                         </>
                       ) : (
@@ -1692,7 +1756,10 @@ export function HumanReviewView({
                           title={`${row.num}. ${row.white.played.san} — ${HR_CLASSIFICATION[row.white.classification].label}`}
                         >
                           <span className="mv-san">{row.white.played.san}</span>
-                          <ClassIcon cls={HR_TO_MOVE_CLASS[row.white.classification]} size="xs" />
+                          <ClassIcon
+                            cls={row.white.isBook ? 'book' : HR_TO_MOVE_CLASS[row.white.classification]}
+                            size="xs"
+                          />
                         </button>
                       ) : row.whitePreview ? (
                         <button
@@ -1713,7 +1780,10 @@ export function HumanReviewView({
                           title={`${row.num}... ${row.black.played.san} — ${HR_CLASSIFICATION[row.black.classification].label}`}
                         >
                           <span className="mv-san">{row.black.played.san}</span>
-                          <ClassIcon cls={HR_TO_MOVE_CLASS[row.black.classification]} size="xs" />
+                          <ClassIcon
+                            cls={row.black.isBook ? 'book' : HR_TO_MOVE_CLASS[row.black.classification]}
+                            size="xs"
+                          />
                         </button>
                       ) : row.blackPreview ? (
                         <button
@@ -1745,7 +1815,7 @@ export function HumanReviewView({
                                 ? '#ff9c99'
                                 : selectedReport.deltaEP >= 0.08
                                   ? '#f7c548'
-                                  : '#5ce07f'
+                                  : '#74aa86'
                             }
                             hint="Expected-point drop compared with the best move."
                           />

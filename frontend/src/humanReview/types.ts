@@ -100,6 +100,8 @@ export interface PlyReport {
   playerColor: Color;
   isPlayerMove: boolean;
   isBook: boolean;
+  openingEco?: string | null;
+  openingName?: string | null;
   phase: Phase;
   fenBefore: string;
   fenAfter: string;
