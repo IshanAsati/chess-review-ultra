@@ -13,6 +13,7 @@ import {
   Pause,
   Play,
   Search,
+  Share2,
   Target,
   Upload,
 } from 'lucide-react';
@@ -49,6 +50,8 @@ import { BoardOverlaySVG } from './BoardOverlaySVG';
 import { ChessBoardView } from './ChessBoardView';
 import { ClassIcon } from './ClassIcon';
 import { EvalBar } from './EvalBar';
+import { ShareCardModal } from './ShareCardModal';
+import type { ShareCardInput } from '../engine/shareCard';
 import type { UserPrefs } from './SettingsModal';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -482,6 +485,7 @@ export function HumanReviewView({
   const [recall, setRecall] = useState<RecallState | null>(null);
   const [llmTexts, setLlmTexts] = useState<Record<number, string>>({});
   const [snapKey, setSnapKey] = useState(0);
+  const [shareCard, setShareCard] = useState<Omit<ShareCardInput, 'theme'> | null>(null);
   const [health, setHealth] = useState<HealthState>({
     crossOriginIsolated: null,
     stockfishUciok: null,
@@ -1697,9 +1701,43 @@ export function HumanReviewView({
                       ) : (
                         <span className="coach-move-heading">{titleEvent}</span>
                       )}
+                      {(selectedReport?.classification === 'genius' ||
+                        selectedReport?.classification === 'brilliant') && (
+                        <button
+                          type="button"
+                          className={`share-move-btn ${selectedReport.classification}`}
+                          style={{ marginLeft: 'auto' }}
+                          onClick={() =>
+                            setShareCard({
+                              fenAfter: selectedReport.fenAfter,
+                              moveNumber: selectedReport.moveNumber,
+                              color: selectedReport.color === 'w' ? 'white' : 'black',
+                              san: selectedReport.played.san,
+                              fromSq: selectedReport.played.from,
+                              toSq: selectedReport.played.to,
+                              cls: selectedReport.classification as 'genius' | 'brilliant',
+                              orientation: boardOrientation,
+                              evalLabel: `${Math.round(epForWhite * 100)}% W`,
+                              rarityTitle: 'DIFFICULTY',
+                              rarityLabel: `${Math.round(selectedReport.difficulty * 100)}%`,
+                              modeLabel: 'Coach Mode · Maia-3',
+                              playersLine: `${whiteName} vs ${blackName}`,
+                              subtitle: `Sharpness ${selectedReport.sharpness.toFixed(2)} · ΔEP ${selectedReport.deltaEP.toFixed(2)}`,
+                            })
+                          }
+                          title="Create shareable PNG card"
+                        >
+                          <Share2 size={11} /> Share
+                        </button>
+                      )}
                       <button
                         className="ghost-btn sm"
-                        style={{ marginLeft: 'auto' }}
+                        style={
+                          selectedReport?.classification === 'genius' ||
+                          selectedReport?.classification === 'brilliant'
+                            ? undefined
+                            : { marginLeft: 'auto' }
+                        }
                         onClick={() => setShowSetup(true)}
                         title="Change game, rating, or side"
                       >
@@ -2013,6 +2051,12 @@ export function HumanReviewView({
           </>
         )}
       </aside>
+      <ShareCardModal
+        open={Boolean(shareCard)}
+        card={shareCard}
+        onClose={() => setShareCard(null)}
+        onToast={onToast}
+      />
     </main>
   );
 }

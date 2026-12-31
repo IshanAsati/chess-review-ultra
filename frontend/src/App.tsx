@@ -25,6 +25,7 @@ import {
   RotateCcw,
   Search,
   Settings2,
+  Share2,
   Swords,
   Target,
   Trash2,
@@ -77,6 +78,11 @@ import { OpeningExplorerCard } from './components/OpeningExplorerCard';
 import { PromotionModal } from './components/PromotionModal';
 import { ReviewSummaryPanel } from './components/ReviewSummaryPanel';
 import { SettingsModal, type UserPrefs } from './components/SettingsModal';
+import type { ShareCardInput } from './engine/shareCard';
+
+const ShareCardModal = lazy(() =>
+  import('./components/ShareCardModal').then((m) => ({ default: m.ShareCardModal })),
+);
 
 // Lazy-loaded heavy routes & modals so the initial Home bundle stays small and fast.
 const BotsView = lazy(() => import('./components/BotsView').then((m) => ({ default: m.BotsView })));
@@ -231,6 +237,7 @@ export function App() {
   const [customFilter, setCustomFilter] = useState<{ label: string; fn: (m: MoveReview) => boolean } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [trendsOpen, setTrendsOpen] = useState(false);
+  const [shareCard, setShareCard] = useState<Omit<ShareCardInput, 'theme'> | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [autoPlaying, setAutoPlaying] = useState(false);
@@ -2049,6 +2056,43 @@ export function App() {
                             {currentMove.time_spent_seconds.toFixed(1)}s
                           </span>
                         )}
+                        {(currentMove.classification === 'genius' || currentMove.classification === 'brilliant') && (
+                          <button
+                            type="button"
+                            className={`share-move-btn ${currentMove.classification}`}
+                            onClick={() =>
+                              setShareCard({
+                                fenAfter: currentMove.fen_after,
+                                moveNumber: currentMove.move_number,
+                                color: currentMove.color,
+                                san: currentMove.san,
+                                fromSq: currentMove.from_sq,
+                                toSq: currentMove.to_sq,
+                                cls: currentMove.classification as 'genius' | 'brilliant',
+                                orientation: flipped ? 'black' : 'white',
+                                evalLabel: formatEvalText(currentMove.eval_after),
+                                rarityTitle:
+                                  currentMove.policy_prior != null
+                                    ? 'INTUITION'
+                                    : currentMove.first_depth_best != null && currentMove.first_depth_best >= 6
+                                    ? 'FOUND AT'
+                                    : 'SHARPNESS',
+                                rarityLabel:
+                                  currentMove.policy_prior != null
+                                    ? `${(currentMove.policy_prior * 100).toFixed(1)}% prior`
+                                    : currentMove.first_depth_best != null && currentMove.first_depth_best >= 6
+                                    ? `Depth ${currentMove.first_depth_best}`
+                                    : `${Math.round(currentMove.played_ep_mover * 100)}% win prob`,
+                                modeLabel: review?.engine_name ? review.engine_name.replace(/_/g, ' ').slice(0, 18) : 'Pro Engine',
+                                playersLine: review ? `${review.meta.white} vs ${review.meta.black}` : null,
+                                subtitle: currentMove.sacrifice?.reason ?? currentMove.coach_comment,
+                              })
+                            }
+                            title="Create shareable PNG card"
+                          >
+                            <Share2 size={12} /> Share
+                          </button>
+                        )}
                       </div>
                       <div className="coach-meta-sub">
                         {formatEvalText(currentMove.eval_before)} → {formatEvalText(currentMove.eval_after)} · d
@@ -2642,6 +2686,16 @@ export function App() {
         prefs={prefs}
         onUpdate={updatePrefs}
       />
+      {shareCard && (
+        <Suspense fallback={null}>
+          <ShareCardModal
+            open={Boolean(shareCard)}
+            card={shareCard}
+            onClose={() => setShareCard(null)}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
       {toastMsg && <div className="qol-toast">{toastMsg}</div>}
       {paletteOpen && (
         <Suspense fallback={null}>

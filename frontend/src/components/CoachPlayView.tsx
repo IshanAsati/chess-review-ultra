@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   Search,
+  Share2,
   Undo2,
 } from 'lucide-react';
 import { getBotWorker, pickBotMove } from '../bots/botEngine';
@@ -30,6 +31,8 @@ import { CLASS_META, PIECE_GLYPHS, type EvalSnapshot, type MoveClass, type PVLin
 import { ChessBoardView } from './ChessBoardView';
 import { EvalBar } from './EvalBar';
 import { PromotionModal } from './PromotionModal';
+import { ShareCardModal } from './ShareCardModal';
+import type { ShareCardInput } from '../engine/shareCard';
 import type { UserPrefs } from './SettingsModal';
 
 interface Props {
@@ -117,6 +120,7 @@ export const CoachPlayView: React.FC<Props> = ({ prefs, onOpenReview, onToast })
   const [expandedPillId, setExpandedPillId] = useState<string | null>(null);
   const [pendingPromo, setPendingPromo] = useState<{ from: string; to: string } | null>(null);
   const [snapKey, setSnapKey] = useState(0);
+  const [shareCard, setShareCard] = useState<Omit<ShareCardInput, 'theme'> | null>(null);
 
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const idleTimer1Ref = useRef<number | null>(null);
@@ -808,9 +812,42 @@ export const CoachPlayView: React.FC<Props> = ({ prefs, onOpenReview, onToast })
             <span className="coach-player-name">{userName}</span>
           </div>
           {activeRecord && (
-            <span className="coach-active-badge" style={{ color: CLASS_META[activeRecord.cls].color }}>
-              {activeRecord.san} · {CLASS_META[activeRecord.cls].label}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="coach-active-badge" style={{ color: CLASS_META[activeRecord.cls].color }}>
+                {activeRecord.san} · {CLASS_META[activeRecord.cls].label}
+              </span>
+              {(activeRecord.cls === 'genius' || activeRecord.cls === 'brilliant') && (
+                <button
+                  type="button"
+                  className={`share-move-btn ${activeRecord.cls}`}
+                  onClick={() =>
+                    setShareCard({
+                      fenAfter: activeRecord.fenAfter,
+                      moveNumber: Math.ceil(activeRecord.ply / 2),
+                      color: activeRecord.color === 'w' ? 'white' : 'black',
+                      san: activeRecord.san,
+                      fromSq: activeRecord.from,
+                      toSq: activeRecord.to,
+                      cls: activeRecord.cls as 'genius' | 'brilliant',
+                      orientation: flipped ? 'black' : 'white',
+                      evalLabel:
+                        activeRecord.mateWhiteAfter != null
+                          ? `M${Math.abs(activeRecord.mateWhiteAfter)}`
+                          : activeRecord.cpWhiteAfter != null
+                          ? `${activeRecord.cpWhiteAfter >= 0 ? '+' : ''}${(activeRecord.cpWhiteAfter / 100).toFixed(2)}`
+                          : 'Winning',
+                      rarityTitle: 'EVAL LOSS',
+                      rarityLabel: `${(activeRecord.epLoss * 100).toFixed(1)} EP`,
+                      modeLabel: `Coach · ${strengthElo}`,
+                      playersLine: `${userName} vs Coach (${strengthElo})`,
+                      subtitle: activeRecord.reason,
+                    })
+                  }
+                >
+                  <Share2 size={11} /> Share
+                </button>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -1009,6 +1046,12 @@ export const CoachPlayView: React.FC<Props> = ({ prefs, onOpenReview, onToast })
           </div>
         </div>
       </aside>
+      <ShareCardModal
+        open={Boolean(shareCard)}
+        card={shareCard}
+        onClose={() => setShareCard(null)}
+        onToast={onToast}
+      />
     </main>
   );
 };
