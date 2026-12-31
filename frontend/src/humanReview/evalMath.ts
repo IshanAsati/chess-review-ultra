@@ -152,6 +152,7 @@ export interface ClassifyParams {
   pHumanPlayed: number;
   matchesHumanBest: boolean;
   sacrificeOrTacticMotif: boolean;
+  isSacrifice?: boolean;
   throwsAwayForcedMate: boolean;
   opponentBlunderedPrevious: boolean;
   isBook?: boolean;
@@ -174,6 +175,15 @@ export function classifyMove(p: ClassifyParams): MoveClassification {
   if (isMissedTactic(p)) return 'missed_tactic';
   if (delta >= 0.1) return 'mistake';
   if (delta >= 0.05) return 'inaccuracy';
+  // Genius (!!!): a sound sacrifice that's very hard to spot.
+  if (
+    delta <= 0.01 &&
+    p.sharpness >= 0.2 &&
+    p.pHumanPlayed <= 0.025 &&
+    (p.isSacrifice ?? p.sacrificeOrTacticMotif)
+  ) {
+    return 'genius';
+  }
   if (
     delta <= 0.02 &&
     p.sharpness >= 0.15 &&
@@ -241,6 +251,7 @@ export const CLASSIFICATION_LABELS: Record<
   MoveClassification,
   { symbol: string; label: string; color: string; tone: 'good' | 'ok' | 'warn' | 'bad' | 'great' }
 > = {
+  genius: { symbol: '!!!', label: 'Genius', color: '#a864ff', tone: 'great' },
   brilliant: { symbol: '!!', label: 'Brilliant', color: '#22d3ee', tone: 'great' },
   great: { symbol: '!', label: 'Great', color: '#34d399', tone: 'great' },
   practical_best: { symbol: '★', label: 'Best', color: '#4ade80', tone: 'good' },

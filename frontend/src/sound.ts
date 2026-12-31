@@ -135,19 +135,21 @@ export function playMoveSound(
     // Punchy two-layer wood knock (captured piece lifted + attacker lands hard)
     woodTap(c, 0, { bodyFreq: 245, clickFreq: 2650, gain: 0.24, duration: 0.06, hard: true });
     woodTap(c, 0.022, { bodyFreq: 145, clickFreq: 1380, gain: 0.26, duration: 0.095, hard: true });
-    if (opts.cls === 'brilliant') {
+    if (opts.cls === 'genius' || opts.cls === 'brilliant') {
       softBell(c, 523.25, 0.06, 0.16, 0.05);
       softBell(c, 783.99, 0.12, 0.22, 0.05);
+      if (opts.cls === 'genius') softBell(c, 1046.5, 0.19, 0.28, 0.055);
     }
     return;
   }
 
   // Review accent hints layered subtly over wood thock (never overpowering arcade noise)
-  if (opts.cls === 'brilliant') {
+  if (opts.cls === 'genius' || opts.cls === 'brilliant') {
     woodTap(c, 0, { bodyFreq: 205, clickFreq: 1950, gain: 0.2 });
     softBell(c, 523.25, 0.03, 0.15, 0.045);
     softBell(c, 659.25, 0.09, 0.16, 0.045);
     softBell(c, 1046.5, 0.15, 0.26, 0.05);
+    if (opts.cls === 'genius') softBell(c, 1318.5, 0.22, 0.34, 0.055);
     return;
   }
   if (opts.cls === 'great') {

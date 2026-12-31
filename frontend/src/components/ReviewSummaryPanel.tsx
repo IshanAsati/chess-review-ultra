@@ -56,7 +56,7 @@ export const ReviewSummaryPanel: React.FC<Props> = ({
     const pm = review.moves.filter((m) => m.color === color && !m.is_book && !m.is_forced);
     if (pm.length === 0) return;
     if (mode === 'best') {
-      const special = pm.filter((m) => ['brilliant', 'great', 'tricky'].includes(m.classification));
+      const special = pm.filter((m) => ['genius', 'brilliant', 'great', 'tricky'].includes(m.classification));
       if (special.length > 0) return cycleTo(special, color);
       const top = pm.slice().sort((a, b) => (b.caps_move_accuracy ?? 0) - (a.caps_move_accuracy ?? 0))[0];
       return onJumpToPly(top.ply, color);
@@ -79,7 +79,7 @@ export const ReviewSummaryPanel: React.FC<Props> = ({
           m.color === color &&
           !m.is_book &&
           !m.is_garbage_time &&
-          (['brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(m.classification) ||
+          (['genius', 'brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(m.classification) ||
             (m.sharpness != null && m.sharpness >= 22) ||
             m.cp_loss >= 80)
       );
@@ -89,7 +89,7 @@ export const ReviewSummaryPanel: React.FC<Props> = ({
           m.color === color &&
           !m.is_book &&
           !m.is_garbage_time &&
-          !['brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(m.classification)
+          !['genius', 'brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(m.classification)
       );
     }
     if (matches.length === 0) return;
@@ -518,7 +518,7 @@ export const ReviewSummaryPanel: React.FC<Props> = ({
                 <button className="retry-pill" onClick={() => onRetryMoment(km)}>
                   <Target size={12} /> Retry
                 </button>
-              ) : km.best_move_uci && ['brilliant', 'great', 'tricky'].includes(km.classification) ? (
+              ) : km.best_move_uci && ['genius', 'brilliant', 'great', 'tricky'].includes(km.classification) ? (
                 <button className="retry-pill subtle" onClick={() => onRetryMoment(km)} title="Try finding this key move yourself">
                   <Target size={12} /> Find
                 </button>

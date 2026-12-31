@@ -44,7 +44,7 @@ function timeCallout(m: MoveReview): string {
 
 function neuralCallout(m: MoveReview): string {
   const notes: string[] = [];
-  if (['brilliant', 'great', 'best'].includes(m.classification) && m.policy_prior != null && m.policy_prior < 0.14) {
+  if (['genius', 'brilliant', 'great', 'best'].includes(m.classification) && m.policy_prior != null && m.policy_prior < 0.14) {
     notes.push(`Low Lc0 prior (${Math.round(m.policy_prior * 100)}%) — hard move to spot.`);
   } else if (
     ['blunder', 'mistake'].includes(m.classification) &&
@@ -78,6 +78,16 @@ export function generateMoveComment(m: MoveReview, isLastBook = false): string {
     return 'A recognized opening book move.';
   }
   if (cls === 'forced') return `${m.san} is the only legal move available here.`;
+  if (cls === 'genius') {
+    if (m.sacrifice) {
+      const pName = PIECE_FULL[m.sacrifice.piece.toUpperCase()] || m.sacrifice.piece.toLowerCase();
+      const cap = m.sacrifice.opponent_capture_san
+        ? ` If ${m.sacrifice.opponent_capture_san}, you stay ahead (${evalStr}).`
+        : ` Position holds (${evalStr}).`;
+      return `Genius — a sacrifice that's very hard to spot (${pName} on ${m.sacrifice.square}).${cap}${nNote}`;
+    }
+    return `Genius — a sacrifice that's very hard to spot (${evalStr}).${nNote}`;
+  }
   if (cls === 'brilliant') {
     if (m.sacrifice) {
       const pName = PIECE_FULL[m.sacrifice.piece.toUpperCase()] || m.sacrifice.piece.toLowerCase();
@@ -200,7 +210,8 @@ export function selectKeyMoments(moves: MoveReview[], maxMoments = 8): KeyMoment
   const scored: Array<{ score: number; m: MoveReview }> = [];
   for (const m of moves) {
     let score = 0;
-    if (m.classification === 'brilliant') score = 100;
+    if (m.classification === 'genius') score = 110;
+    else if (m.classification === 'brilliant') score = 100;
     else if (m.classification === 'great') score = 88;
     else if (m.classification === 'tricky') score = 80;
     else if (m.classification === 'miss' && !m.is_garbage_time) score = 78 + m.ep_loss * 50;
@@ -226,6 +237,7 @@ export function selectKeyMoments(moves: MoveReview[], maxMoments = 8): KeyMoment
   }
 
   const titles: Record<string, string> = {
+    genius: 'Genius Sacrifice',
     brilliant: 'Brilliant Sacrifice',
     great: 'Critical Find',
     tricky: 'Tricky Trap',
@@ -265,8 +277,10 @@ export function generateGameSummary(
   } else {
     parts.push(`Accuracy: ${white.name} ${white.caps_accuracy.toFixed(1)}% vs ${black.name} ${black.caps_accuracy.toFixed(1)}%.`);
   }
+  const ge = (white.counts.genius || 0) + (black.counts.genius || 0);
   const br = (white.counts.brilliant || 0) + (black.counts.brilliant || 0);
   const tr = (white.counts.tricky || 0) + (black.counts.tricky || 0);
+  if (ge) parts.push(`${ge} genius sacrifice${ge === 1 ? '' : 's'}.`);
   if (br) parts.push(`${br} brilliant sacrifice${br === 1 ? '' : 's'}.`);
   if (tr) parts.push(`${tr} tricky move${tr === 1 ? '' : 's'}.`);
   if ((white.clock_stats?.rushed_blunders || 0) + (black.clock_stats?.rushed_blunders || 0) > 0) {

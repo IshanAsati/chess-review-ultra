@@ -453,19 +453,20 @@ export function buildProOverlays(input: BuildProOverlaysInput): ProOverlayResult
 
   // Explicit sacrifice box from Pro Engine's deeper SEE / acceptance check
   if (allowBoxes && move.sacrifice?.square && isValidSq(move.sacrifice.square)) {
+    const isGenius = move.classification === 'genius';
     const id = `box-sac-${move.sacrifice.square}`;
     addBoxUnique(boxes, {
       id,
       square: move.sacrifice.square,
-      color: BOX_COLORS.sacrifice,
+      color: isGenius ? '#8b3dff' : BOX_COLORS.sacrifice,
       kind: 'sacrifice',
       layer: 'boxes',
-      label: 'Sacrifice',
+      label: isGenius ? 'Genius sacrifice' : 'Sacrifice',
     });
     legend.push({
       id,
-      color: BOX_COLORS.sacrifice,
-      label: `Sacrifice on ${move.sacrifice.square}`,
+      color: isGenius ? '#8b3dff' : BOX_COLORS.sacrifice,
+      label: `${isGenius ? 'Genius sacrifice' : 'Sacrifice'} on ${move.sacrifice.square}`,
       kind: 'box',
     });
   }

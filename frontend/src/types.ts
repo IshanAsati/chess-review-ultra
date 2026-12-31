@@ -7,6 +7,7 @@ export type BoardTheme = 'green' | 'wood' | 'blue' | 'slate';
 export type SkillVerdict = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
 
 export type MoveClass =
+  | 'genius'
   | 'brilliant'
   | 'great'
   | 'tricky'
@@ -304,6 +305,7 @@ export const CLASS_META: Record<
   MoveClass,
   { label: string; symbol: string; color: string; bg: string; text: string }
 > = {
+  genius: { label: 'Genius', symbol: '!!!', color: '#a864ff', bg: '#7c3aed', text: '#ffffff' },
   brilliant: { label: 'Brilliant', symbol: '!!', color: '#26c6be', bg: '#1baca6', text: '#ffffff' },
   great: { label: 'Great', symbol: '!', color: '#70a5cf', bg: '#4e84b0', text: '#ffffff' },
   tricky: { label: 'Tricky', symbol: '!?', color: '#ad7ff2', bg: '#7c4dcc', text: '#ffffff' },
@@ -319,6 +321,7 @@ export const CLASS_META: Record<
 };
 
 export const CLASS_ORDER: MoveClass[] = [
+  'genius',
   'brilliant',
   'great',
   'tricky',

@@ -230,7 +230,7 @@ export function computeSkillBadges(moves: MoveReview[], color: 'white' | 'black'
   const taItems = pm.filter(
     (m) =>
       !m.is_garbage_time &&
-      (['brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(m.classification) ||
+      (['genius', 'brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(m.classification) ||
         (m.sharpness !== null && m.sharpness !== undefined && m.sharpness >= 22.0) ||
         m.cp_loss >= 80 ||
         m.eval_before.mate !== null ||
@@ -501,7 +501,7 @@ export function estimateGameRatingV2(
   const mi = active.filter((m) => m.classification === 'miss').length;
   const mk = active.filter((m) => m.classification === 'mistake').length;
   const inacc = active.filter((m) => m.classification === 'inaccuracy').length;
-  const clean = pm.filter((m) => ['brilliant', 'great', 'best', 'excellent', 'good'].includes(m.classification)).length;
+  const clean = pm.filter((m) => ['genius', 'brilliant', 'great', 'best', 'excellent', 'good'].includes(m.classification)).length;
   const cleanRatio = clean / n;
   const errRate = (bl * 1.0 + mi * 0.7 + mk * 0.45 + inacc * 0.18) / denom;
 

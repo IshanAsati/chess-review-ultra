@@ -76,7 +76,7 @@ export const EvalGraph: React.FC<Props> = ({
         {egX !== null && <line x1={egX} y1={0} x2={egX} y2={H} stroke="#fff" strokeOpacity={0.22} strokeWidth={1} />}
         <path d={pathD} fill="none" stroke="#9b9892" strokeWidth={1.3} />
         {points.map((p) => {
-          if (!['brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(p.cls || '')) return null;
+          if (!['genius', 'brilliant', 'great', 'tricky', 'miss', 'blunder'].includes(p.cls || '')) return null;
           const meta = CLASS_META[p.cls as keyof typeof CLASS_META];
           return (
             <circle key={p.ply} cx={p.x} cy={p.y} r={3.8} fill={meta.bg} stroke="#1b1a17" strokeWidth={1.2}>

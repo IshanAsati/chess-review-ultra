@@ -91,6 +91,7 @@ interface HealthState {
 }
 
 const HR_CLASSIFICATION: Record<MoveClassification, { symbol: string; label: string; color: string }> = {
+  genius: { symbol: '!!!', label: 'Genius', color: '#a864ff' },
   brilliant: { symbol: '!!', label: 'Brilliant', color: '#26c6be' },
   great: { symbol: '!', label: 'Great', color: '#70a5cf' },
   practical_best: { symbol: '★', label: 'Practical best', color: '#81b64c' },
@@ -102,6 +103,7 @@ const HR_CLASSIFICATION: Record<MoveClassification, { symbol: string; label: str
 };
 
 const HR_TO_MOVE_CLASS: Record<MoveClassification, MoveClass> = {
+  genius: 'genius',
   brilliant: 'brilliant',
   great: 'great',
   practical_best: 'best',
@@ -301,7 +303,7 @@ function HrEvalGraph({
           </>
         )}
         {points.map((p) =>
-          p.cls && (p.cls === 'blunder' || p.cls === 'mistake' || p.cls === 'missed_tactic' || p.cls === 'brilliant') ? (
+          p.cls && (p.cls === 'blunder' || p.cls === 'mistake' || p.cls === 'missed_tactic' || p.cls === 'brilliant' || p.cls === 'genius') ? (
             <circle
               key={p.ply}
               cx={p.x}
@@ -1281,7 +1283,7 @@ export function HumanReviewView({
             <div className="hr-setup-card">
               <div className="hr-setup-top">
                 <div className="welcome-badge-row">
-                  {(['book', 'brilliant', 'great', 'best', 'blunder'] as const).map((c) => (
+                  {(['genius', 'brilliant', 'great', 'best', 'blunder'] as const).map((c) => (
                     <ClassIcon key={c} cls={c} size="md" />
                   ))}
                 </div>

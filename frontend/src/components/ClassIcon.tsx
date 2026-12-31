@@ -8,6 +8,7 @@ interface Props {
 }
 
 const GRADIENTS: Record<MoveClass, [string, string]> = {
+  genius: ['#9a52ff', '#6d28d9'],
   brilliant: ['#26d0c8', '#0d8c86'],
   great: ['#689ec7', '#3c6a8f'],
   tricky: ['#9f6df0', '#6334b3'],
@@ -32,6 +33,22 @@ const SIZE_PX: Record<NonNullable<Props['size']>, number> = {
 
 function renderGlyph(cls: MoveClass): React.ReactNode {
   switch (cls) {
+    case 'genius':
+      return (
+        <text
+          x="12"
+          y="16.3"
+          textAnchor="middle"
+          fill="#fff"
+          fontSize="11.2"
+          fontWeight="900"
+          fontStyle="italic"
+          fontFamily="'Inter', system-ui, sans-serif"
+          letterSpacing="-0.9"
+        >
+          !!!
+        </text>
+      );
     case 'brilliant':
       return (
         <text

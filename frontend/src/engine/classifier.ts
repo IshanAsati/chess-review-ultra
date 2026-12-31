@@ -170,11 +170,38 @@ export function classifyMove(args: {
       }
     })();
     if (args.playedEpMover >= bp.minEpAfter && notAlreadyCrushing && acceptOk && endgameOk && !trapped && !poisoned) {
+      // Genius (!!!): a sound sacrifice that's very hard to spot.
+      const isGenius =
+        args.epLoss <= Math.min(bp.maxEpLoss, 0.008) &&
+        args.playedEpMover >= 0.5 &&
+        ((args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior <= 0.04) ||
+          (args.firstDepthBest != null && args.firstDepthBest >= 10) ||
+          (args.sacrifice.value >= 5 && args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior <= 0.08) ||
+          (pvGap >= 0.25 &&
+            ((args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior <= 0.07) ||
+              (args.policyPrior == null && args.firstDepthBest != null && args.firstDepthBest >= 8))));
+
+      if (isGenius) {
+        const gNote =
+          args.policyPrior !== null && args.policyPrior !== undefined
+            ? ` (prior: ${Math.round(args.policyPrior * 100)}%)`
+            : args.firstDepthBest != null && args.firstDepthBest >= 8
+            ? ` (hidden until depth ${args.firstDepthBest})`
+            : '';
+        return {
+          cls: 'genius',
+          secondary,
+          reason: `Genius — a sacrifice that's very hard to spot: ${args.sacrifice.reason} (${Math.round(
+            args.playedEpMover * 100
+          )}% EP).${gNote}`,
+        };
+      }
+
       const pNote =
         args.policyPrior !== null && args.policyPrior !== undefined && args.policyPrior < 0.28
-          ? ` (Lc0 intuition: only ${Math.round(args.policyPrior * 100)}%!)`
+          ? ` (Lc0 prior: ${Math.round(args.policyPrior * 100)}%)`
           : args.firstDepthBest != null && args.firstDepthBest >= 7
-          ? ` (hidden until depth ${args.firstDepthBest}!)`
+          ? ` (hidden until depth ${args.firstDepthBest})`
           : '';
       return {
         cls: 'brilliant',

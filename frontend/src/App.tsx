@@ -1288,7 +1288,7 @@ export function App() {
       return review.moves.filter((m) => ['inaccuracy', 'mistake', 'miss', 'blunder'].includes(m.classification));
     }
     if (moveFilter === 'highlights') {
-      return review.moves.filter((m) => ['brilliant', 'great', 'tricky'].includes(m.classification));
+      return review.moves.filter((m) => ['genius', 'brilliant', 'great', 'tricky'].includes(m.classification));
     }
     if (moveFilter === 'clock') {
       return review.moves.filter(
@@ -1823,7 +1823,7 @@ export function App() {
           {!review ? (
             <div className="welcome-card">
               <div className="welcome-badge-row">
-                {(['brilliant', 'great', 'best', 'mistake', 'blunder'] as const).map((c) => (
+                {(['genius', 'brilliant', 'great', 'best', 'blunder'] as const).map((c) => (
                   <ClassIcon key={c} cls={c} size="lg" />
                 ))}
               </div>
@@ -2278,7 +2278,7 @@ export function App() {
                             if (f !== 'all') setCustomFilter(null);
                           }}
                         >
-                          {f === 'all' ? 'All' : f === 'errors' ? 'Errors' : f === 'highlights' ? '!! / ! / !?' : '≤30s'}
+                          {f === 'all' ? 'All' : f === 'errors' ? 'Errors' : f === 'highlights' ? '!!! / !! / !' : '≤30s'}
                         </button>
                       ))}
                       {customFilter && moveFilter === 'custom' && (

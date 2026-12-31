@@ -452,6 +452,7 @@ function buildReport(args: BuildReportArgs): PlyReport {
     pHumanPlayed,
     matchesHumanBest,
     sacrificeOrTacticMotif: isSacrificeOrTacticMotif(motifs),
+    isSacrifice: motifs.includes('sacrifice'),
     throwsAwayForcedMate: throwsAway,
     opponentBlunderedPrevious,
     isBook,

@@ -27,6 +27,7 @@ export interface EngineAnalysis {
 }
 
 export type MoveClassification =
+  | 'genius'
   | 'brilliant'
   | 'great'
   | 'practical_best'

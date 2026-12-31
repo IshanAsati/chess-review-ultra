@@ -37,6 +37,7 @@ import { StockfishWasmWorker, type RawEngineLine } from './stockfishWorker';
 import { computeMaterialAndCaptures, detectSacrificeOffer, estimateMaterialLostVsBest, extractTacticalMotifs } from './tactics';
 
 const ALL_CLASSES = [
+  'genius',
   'brilliant',
   'great',
   'tricky',
@@ -1055,6 +1056,7 @@ export function exportAnnotatedPgnBrowser(review: FullReview): string {
     .join('\n');
 
   const nags: Record<string, string> = {
+    genius: '$3',
     brilliant: '$3',
     great: '$1',
     tricky: '$5',

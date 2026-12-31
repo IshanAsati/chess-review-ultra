@@ -67,7 +67,7 @@ export const TrendsModal: React.FC<Props> = ({ open, onClose, onLoadReview, back
 
   if (!open) return null;
 
-  const badgeOrder: MoveClass[] = ['brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder'];
+  const badgeOrder: MoveClass[] = ['genius', 'brilliant', 'great', 'tricky', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
