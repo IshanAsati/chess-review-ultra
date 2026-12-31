@@ -93,7 +93,7 @@ export const EvalGraph: React.FC<Props> = ({
       {/* Move-time sparkline strip */}
       {hasClocks && (
         <svg viewBox={`0 0 ${W} 18`} preserveAspectRatio="none" className="clock-sparkline" onClick={handleClick}>
-          <rect x={0} y={0} width={W} height={18} fill="#181714" />
+          <rect x={0} y={0} width={W} height={18} fill="#121419" />
           {moves.map((m, idx) => {
             const t = Math.min(maxTime, m.time_spent_seconds || 0);
             const bh = Math.max(1.5, (t / maxTime) * 15);
@@ -106,7 +106,7 @@ export const EvalGraph: React.FC<Props> = ({
                 ? '#e58f2a'
                 : m.color === 'white'
                 ? '#d6d3cd'
-                : '#739552';
+                : '#34c759';
             return (
               <rect
                 key={m.ply}

@@ -1,0 +1,13 @@
+# Core Python deps for the Chessformer pipeline (torch with CUDA recommended)
+torch>=2.5
+numpy>=2.0
+python-chess>=1.10
+pyarrow>=15
+zstandard>=0.22
+pyyaml>=6
+onnx>=1.16
+onnxruntime>=1.18
+# Optional logging / cloud
+wandb>=0.17
+tensorboard>=2.16
+modal>=0.64

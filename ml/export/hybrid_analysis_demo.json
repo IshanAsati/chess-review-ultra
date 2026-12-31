@@ -1,0 +1,248 @@
+{
+  "engine": "Chessformer-Hybrid",
+  "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+  "terminal": false,
+  "self_elo": 1200,
+  "oppo_elo": 1400,
+  "oracle": {
+    "name": "Stockfish 19",
+    "nodes": 8000,
+    "multipv": 5,
+    "threads": 1
+  },
+  "neural_heads": {
+    "source": "Chessformer 5.3M (ONNX)",
+    "elo_conditioned": true
+  },
+  "root": {
+    "best_move_uci": "b1c3",
+    "best_move_san": "Nc3",
+    "score_cp": -2,
+    "score_mate": null,
+    "wdl_stm": [
+      0.3411,
+      0.3115,
+      0.3474
+    ],
+    "wdl_white": [
+      0.3411,
+      0.3115,
+      0.3474
+    ],
+    "ep_stm": 0.4969,
+    "blunder_prob": 0.0909,
+    "p_human_objective_best": 0.056711,
+    "p_human_top_move": 0.109137,
+    "top_human_move_san": "Nxe5",
+    "concepts": {
+      "material": 0.4807,
+      "king_safety": 0.5845,
+      "piece_activity": 0.6119,
+      "pawn_structure": 0.4547,
+      "space": 0.2897,
+      "initiative": 0.5366
+    }
+  },
+  "top_lines": [
+    {
+      "rank": 1,
+      "uci": "b1c3",
+      "san": "Nc3",
+      "pv_uci": [
+        "b1c3",
+        "d7d6",
+        "d2d3",
+        "h7h6"
+      ],
+      "pv_san": "4. Nc3 d6 5. d3 h6",
+      "score_cp": -2,
+      "score_mate": null,
+      "wdl": [
+        0.3411,
+        0.3115,
+        0.3474
+      ],
+      "ep": 0.4969,
+      "depth": 6,
+      "seldepth": 10,
+      "nodes": 8008,
+      "p_human": 0.056711,
+      "opp_blunder_prob": 0.1323,
+      "concept_deltas": {
+        "material": 0.0066,
+        "king_safety": -0.2193,
+        "piece_activity": -0.2709,
+        "pawn_structure": 0.059,
+        "space": 0.3985,
+        "initiative": -0.1089
+      }
+    },
+    {
+      "rank": 2,
+      "uci": "d2d3",
+      "san": "d3",
+      "pv_uci": [
+        "d2d3",
+        "d7d5",
+        "e4d5",
+        "f6d5",
+        "b1c3",
+        "d5c3",
+        "b2c3"
+      ],
+      "pv_san": "4. d3 d5 5. exd5 Nxd5 6. Nc3 Nxc3 7. bxc3",
+      "score_cp": -19,
+      "score_mate": null,
+      "wdl": [
+        0.315,
+        0.3107,
+        0.3743
+      ],
+      "ep": 0.4703,
+      "depth": 6,
+      "seldepth": 8,
+      "nodes": 8008,
+      "p_human": 0.043823,
+      "opp_blunder_prob": 0.1312,
+      "concept_deltas": {
+        "material": 0.0041,
+        "king_safety": -0.2232,
+        "piece_activity": -0.2746,
+        "pawn_structure": 0.0566,
+        "space": 0.3965,
+        "initiative": -0.1116
+      }
+    },
+    {
+      "rank": 3,
+      "uci": "d1e2",
+      "san": "Qe2",
+      "pv_uci": [
+        "d1e2",
+        "e8g8",
+        "d2d3",
+        "d7d5",
+        "e4d5",
+        "c6d4",
+        "f3d4",
+        "e5d4"
+      ],
+      "pv_san": "4. Qe2 O-O 5. d3 d5 6. exd5 Nd4 7. Nxd4 exd4",
+      "score_cp": -52,
+      "score_mate": null,
+      "wdl": [
+        0.2666,
+        0.3056,
+        0.4278
+      ],
+      "ep": 0.4194,
+      "depth": 6,
+      "seldepth": 11,
+      "nodes": 8008,
+      "p_human": 0.015677,
+      "opp_blunder_prob": 0.1328,
+      "concept_deltas": {
+        "material": 0.0051,
+        "king_safety": -0.2205,
+        "piece_activity": -0.2721,
+        "pawn_structure": 0.058,
+        "space": 0.3999,
+        "initiative": -0.1103
+      }
+    },
+    {
+      "rank": 4,
+      "uci": "c4d5",
+      "san": "Bd5",
+      "pv_uci": [
+        "c4d5",
+        "f6d5",
+        "e4d5",
+        "e5e4",
+        "d5c6",
+        "e4f3",
+        "d1f3",
+        "d7c6"
+      ],
+      "pv_san": "4. Bd5 Nxd5 5. exd5 e4 6. dxc6 exf3 7. Qxf3 dxc6",
+      "score_cp": -67,
+      "score_mate": null,
+      "wdl": [
+        0.246,
+        0.3018,
+        0.4523
+      ],
+      "ep": 0.3969,
+      "depth": 6,
+      "seldepth": 9,
+      "nodes": 8008,
+      "p_human": 0.05023,
+      "opp_blunder_prob": 0.1324,
+      "concept_deltas": {
+        "material": 0.0066,
+        "king_safety": -0.2195,
+        "piece_activity": -0.271,
+        "pawn_structure": 0.0591,
+        "space": 0.3985,
+        "initiative": -0.1088
+      }
+    },
+    {
+      "rank": 5,
+      "uci": "f3g5",
+      "san": "Ng5",
+      "pv_uci": [
+        "f3g5",
+        "d7d5"
+      ],
+      "pv_san": "4. Ng5 d5",
+      "score_cp": -73,
+      "score_mate": null,
+      "wdl": [
+        0.2379,
+        0.3,
+        0.462
+      ],
+      "ep": 0.3879,
+      "depth": 6,
+      "seldepth": 7,
+      "nodes": 8008,
+      "p_human": 0.027894,
+      "opp_blunder_prob": 0.1323,
+      "concept_deltas": {
+        "material": 0.0063,
+        "king_safety": -0.2193,
+        "piece_activity": -0.2709,
+        "pawn_structure": 0.0588,
+        "space": 0.3986,
+        "initiative": -0.1084
+      }
+    }
+  ],
+  "objective_best": {
+    "uci": "b1c3",
+    "san": "Nc3"
+  },
+  "practical_best": {
+    "uci": "b1c3",
+    "san": "Nc3"
+  },
+  "practical_switched": false,
+  "practical_reason": "objective best is human-playable (no switch)",
+  "practical_pool": [
+    {
+      "san": "Nc3",
+      "ep": 0.4969,
+      "p_human": 0.0567,
+      "utility": 0.5243
+    },
+    {
+      "san": "d3",
+      "ep": 0.4703,
+      "p_human": 0.0438,
+      "utility": 0.4944
+    }
+  ],
+  "root_blunder_prob": 0.0909,
+  "objective_ep": 0.4969
+}

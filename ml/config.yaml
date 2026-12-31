@@ -1,0 +1,92 @@
+# Single source of truth for local smoke testing and cloud GPU training.
+# Usage:
+#   python -m ml.train --config ml/config.yaml --profile smoke     (RTX 4050 6GB, 10k positions)
+#   modal run ml/modal_app.py --profile cloud                      (L4 / A100)
+
+seed: 42
+
+data:
+  processed_dir: ml/data/smoke
+  val_fraction: 0.1
+  batch_size: 64
+  num_workers: 0
+  max_train_samples: null
+  max_val_samples: null
+
+model:
+  d_model: 256
+  n_heads: 8
+  n_layers: 6
+  d_ff: 448
+  elo_dim: 64
+  dropout: 0.0
+
+optim:
+  lr: 3.0e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.95]
+  grad_clip: 1.0
+  scheduler: cosine
+  warmup_frac: 0.05
+  min_lr_ratio: 0.05
+  epochs: 4
+  precision: bf16        # bf16 | fp16 | fp32
+  compile: false
+
+loss_weights:
+  policy: 1.0
+  wdl: 1.0
+  blunder: 0.5
+  concepts: 0.5
+
+logging:
+  log_dir: ml/runs
+  log_every: 20
+  eval_every_epochs: 1
+  wandb:
+    enabled: false
+    project: chessformer-review
+    entity: null
+  tensorboard:
+    enabled: false
+
+checkpoint:
+  save_every_epochs: 1
+  keep_last: true
+  keep_best: true
+
+profiles:
+  # Local RTX 4050 6GB smoke test on ~10k Stockfish-distilled positions
+  smoke:
+    data:
+      processed_dir: ml/data/smoke
+      batch_size: 64
+    optim:
+      epochs: 10
+      lr: 4.0e-4
+      precision: bf16
+    loss_weights:
+      concepts: 1.0
+  # Full cloud training (L4 / A100) on preprocessed Lichess + selfplay shards
+  cloud:
+    data:
+      processed_dir: /vol/data/processed
+      batch_size: 512
+      num_workers: 8
+    optim:
+      epochs: 12
+      lr: 2.0e-4
+      precision: bf16
+      compile: true
+    logging:
+      wandb:
+        enabled: true
+  # Tiny CI / unit test profile
+  debug:
+    data:
+      batch_size: 8
+      max_train_samples: 64
+      max_val_samples: 32
+    optim:
+      epochs: 1
+      precision: fp32

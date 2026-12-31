@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import json
 import queue
+import sys
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Response
@@ -18,16 +20,56 @@ from .cache import ReviewStore
 from .chesscom_api import fetch_pgn_by_url, get_archives, get_monthly_games
 from .config import FRONTEND_DIST_DIR
 from .engine import EngineService, export_annotated_pgn, reclassify_review
-from .models import FetchUrlRequest, FullReview, PositionAnalyzeRequest, ReclassifyRequest, ReviewRequest
+from .models import (
+    ChessformerAnalyzeRequest,
+    FetchUrlRequest,
+    FullReview,
+    PositionAnalyzeRequest,
+    ReclassifyRequest,
+    ReviewRequest,
+)
 
 engine_service = EngineService()
 review_store = ReviewStore()
+
+_hybrid_engine = None
+_hybrid_lock = threading.Lock()
+
+
+def _run_hybrid_analysis(req: ChessformerAnalyzeRequest) -> dict[str, Any]:
+    """Lazy-loaded Chessformer hybrid engine (Stockfish 19 oracle + ONNX neural heads)."""
+    global _hybrid_engine
+    root = Path(__file__).resolve().parent.parent
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from ml.hybrid_engine import DEFAULT_SF, HybridAnalysisEngine, HybridConfig
+
+    with _hybrid_lock:
+        if _hybrid_engine is None:
+            onnx = root / "frontend" / "public" / "models" / "chessformer-analysis.onnx"
+            ckpt = root / "ml" / "checkpoints" / "smoke_v2" / "best.pt"
+            cfg = HybridConfig(
+                stockfish_path=DEFAULT_SF,
+                objective_nodes=8000,
+                multipv=5,
+                threads=1,
+                hash_mb=256,
+                onnx_model=str(onnx) if onnx.exists() else None,
+                torch_ckpt=str(ckpt) if ckpt.exists() else None,
+            )
+            _hybrid_engine = HybridAnalysisEngine(cfg)
+            _hybrid_engine.start()
+        _hybrid_engine.cfg.objective_nodes = max(2000, min(200_000, int(req.nodes)))
+        _hybrid_engine.cfg.multipv = max(1, min(8, int(req.multipv)))
+        return _hybrid_engine.analyze(req.fen, self_elo=int(req.self_elo), oppo_elo=int(req.oppo_elo))
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
     engine_service.close()
+    if _hybrid_engine is not None:
+        _hybrid_engine.close()
 
 
 app = FastAPI(title="Local Stockfish Game Review V2", version="2.0.0", lifespan=lifespan)
@@ -150,6 +192,15 @@ async def api_analyze_position(req: PositionAnalyzeRequest) -> dict[str, Any]:
             max(min_nodes, min(max_nodes, req.nodes)),
             max(10, min(32, req.depth)),
         )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/chessformer/analyze")
+async def api_chessformer_analyze(req: ChessformerAnalyzeRequest) -> dict[str, Any]:
+    """Analysis-first hybrid engine: >=3000 Elo Stockfish oracle + Chessformer neural review heads."""
+    try:
+        return await asyncio.to_thread(_run_hybrid_analysis, req)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

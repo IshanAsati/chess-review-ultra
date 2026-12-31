@@ -67,6 +67,7 @@ import { EngineLinesDrawer } from './components/EngineLinesDrawer';
 import { EvalBar } from './components/EvalBar';
 import { EvalGraph } from './components/EvalGraph';
 import { HomeView } from './components/HomeView';
+import { HumanReviewView } from './components/HumanReviewView';
 import { ImportModal } from './components/ImportModal';
 import { PromotionModal } from './components/PromotionModal';
 import { ReviewSummaryPanel } from './components/ReviewSummaryPanel';
@@ -165,7 +166,8 @@ function loadPrefs(): UserPrefs {
 }
 
 export function App() {
-  const [activePage, setActivePage] = useState<'home' | 'bots' | 'review' | 'train'>('home');
+  const [activePage, setActivePage] = useState<'home' | 'bots' | 'review' | 'train' | 'human'>('home');
+  const [humanReviewMounted, setHumanReviewMounted] = useState(false);
   const [trainSubTab, setTrainSubTab] = useState<TrainSubTab>('repertoires');
   const [preselectBotId, setPreselectBotId] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthInfo | null>(null);
@@ -1343,6 +1345,15 @@ export function App() {
             <button className={activePage === 'train' ? 'active' : ''} onClick={() => setActivePage('train')}>
               <BookOpen size={13} /> Train
             </button>
+            <button
+              className={activePage === 'human' ? 'active' : ''}
+              onClick={() => {
+                setHumanReviewMounted(true);
+                setActivePage('human');
+              }}
+            >
+              <Target size={13} /> Human Review
+            </button>
           </nav>
           <button
             className="engine-pill clickable-pill"
@@ -1448,6 +1459,15 @@ export function App() {
           onReviewGame={(pgn) => startReview(pgn)}
           onToast={showToast}
         />
+      )}
+
+      {humanReviewMounted && (
+        <div
+          className="hr-page-host"
+          style={{ display: activePage === 'human' ? 'flex' : 'none' }}
+        >
+          <HumanReviewView prefs={prefs} onToast={showToast} active={activePage === 'human'} />
+        </div>
       )}
 
       {activePage === 'review' && (

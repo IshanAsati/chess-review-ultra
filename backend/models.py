@@ -268,3 +268,12 @@ class PositionAnalyzeRequest(BaseModel):
 class FetchUrlRequest(BaseModel):
     url: str
     username: Optional[str] = None
+
+
+class ChessformerAnalyzeRequest(BaseModel):
+    """Hybrid analysis-first engine request: >=3000 Elo objective oracle + Chessformer heads."""
+    fen: str
+    self_elo: int = 1200
+    oppo_elo: int = 1200
+    nodes: int = 8000
+    multipv: int = 5

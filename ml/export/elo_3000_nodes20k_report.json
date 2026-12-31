@@ -1,0 +1,109 @@
+{
+  "config": {
+    "sims": 6,
+    "condition_elo": 2200,
+    "openings_per_pair": 6,
+    "openings": [
+      [
+        "e2e4",
+        "e7e5"
+      ],
+      [
+        "d2d4",
+        "d7d5"
+      ],
+      [
+        "e2e4",
+        "c7c5"
+      ],
+      [
+        "d2d4",
+        "g8f6"
+      ],
+      [
+        "c2c4",
+        "e7e5"
+      ],
+      [
+        "g1f3",
+        "d7d5"
+      ]
+    ],
+    "games_per_pair": 12,
+    "max_plies": 160,
+    "anchors": {
+      "sf_elo_3000": 3000.0,
+      "sf_elo_3190": 3190.0
+    },
+    "anchor_nodes": 20000,
+    "elo_anchors": [
+      3000,
+      3190
+    ],
+    "weak_nodes": [],
+    "hybrid": true,
+    "hybrid_nodes": [
+      20000
+    ],
+    "hybrid_threads": 1,
+    "checkpoint": "ml/checkpoints/smoke_v2/best.pt",
+    "onnx": "ml/export/chessformer-analysis.onnx",
+    "evaluator": "unknown",
+    "elapsed_sec": 148.4
+  },
+  "ratings": [
+    {
+      "engine": "chessformer_hybrid",
+      "elo": 3787.7,
+      "elo_se": 248.9,
+      "anchor": null,
+      "games": 24,
+      "wins": 23,
+      "draws": 1,
+      "losses": 0
+    },
+    {
+      "engine": "sf_elo_3190",
+      "elo": 3190.0,
+      "elo_se": 0.0,
+      "anchor": 3190.0,
+      "games": 24,
+      "wins": 3,
+      "draws": 10,
+      "losses": 11
+    },
+    {
+      "engine": "sf_elo_3000",
+      "elo": 3000.0,
+      "elo_se": 0.0,
+      "anchor": 3000.0,
+      "games": 24,
+      "wins": 0,
+      "draws": 9,
+      "losses": 15
+    }
+  ],
+  "pair_results": {
+    "sf_elo_3000 vs sf_elo_3190": {
+      "w": 0,
+      "d": 9,
+      "l": 3,
+      "games": 12,
+      "plies": 1696
+    },
+    "sf_elo_3000 vs chessformer_hybrid": {
+      "w": 0,
+      "d": 0,
+      "l": 12,
+      "games": 12,
+      "plies": 1446
+    },
+    "sf_elo_3190 vs chessformer_hybrid": {
+      "w": 0,
+      "d": 1,
+      "l": 11,
+      "games": 12,
+      "plies": 1450
+    }
+  }
+}

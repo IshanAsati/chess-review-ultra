@@ -227,8 +227,8 @@ export const ImportModal: React.FC<Props> = ({
                   <option value="stockfish">Stockfish 19 (CPU 12T NNUE)</option>
                 </>
               )}
-              <option value="wasm">Stockfish 19 WASM (Fastest · ~4s in browser)</option>
-              <option value="hybrid-wasm">Lc0 Hybrid Edition (SF19 + Lc0 791556 · WebGPU ~20s, slower on CPU)</option>
+              <option value="wasm">Stockfish 19 WASM (Fast browser)</option>
+              <option value="hybrid-wasm">Lc0 Hybrid (SF19 + Lc0 791556)</option>
             </select>
           </label>
           <label>

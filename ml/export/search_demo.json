@@ -1,0 +1,197 @@
+{
+  "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+  "terminal": false,
+  "self_elo": 1200,
+  "oppo_elo": 1400,
+  "root": {
+    "wdl_stm": [
+      0.4453,
+      0.2499,
+      0.3048
+    ],
+    "wdl_white": [
+      0.4453,
+      0.2499,
+      0.3048
+    ],
+    "ep_stm": 0.5703,
+    "blunder_prob": 0.0909,
+    "p_human_objective_best": 0.057091,
+    "p_human_top_move": 0.109137,
+    "top_human_move_san": "Nxe5",
+    "concepts": {
+      "material": 0.4807,
+      "king_safety": 0.5845,
+      "piece_activity": 0.6119,
+      "pawn_structure": 0.4547,
+      "space": 0.2897,
+      "initiative": 0.5366
+    }
+  },
+  "top_lines": [
+    {
+      "rank": 1,
+      "uci": "f3e5",
+      "san": "Nxe5",
+      "visits": 9,
+      "prior": 0.109137,
+      "p_human": 0.109137,
+      "q_ep": 0.5484,
+      "ep": 0.5218,
+      "wdl": [
+        0.4437,
+        0.1562,
+        0.4001
+      ],
+      "opp_blunder_prob": 0.1324,
+      "concept_deltas": {
+        "material": 0.0059,
+        "king_safety": -0.2187,
+        "piece_activity": -0.2703,
+        "pawn_structure": 0.0584,
+        "space": 0.3984,
+        "initiative": -0.1089
+      }
+    },
+    {
+      "rank": 2,
+      "uci": "c4f7",
+      "san": "Bxf7+",
+      "visits": 7,
+      "prior": 0.057091,
+      "p_human": 0.057091,
+      "q_ep": 0.6365,
+      "ep": 0.5216,
+      "wdl": [
+        0.4434,
+        0.1563,
+        0.4003
+      ],
+      "opp_blunder_prob": 0.1324,
+      "concept_deltas": {
+        "material": 0.0052,
+        "king_safety": -0.219,
+        "piece_activity": -0.2707,
+        "pawn_structure": 0.0577,
+        "space": 0.3987,
+        "initiative": -0.109
+      }
+    },
+    {
+      "rank": 3,
+      "uci": "b1c3",
+      "san": "Nc3",
+      "visits": 4,
+      "prior": 0.056711,
+      "p_human": 0.056711,
+      "q_ep": 0.5547,
+      "ep": 0.519,
+      "wdl": [
+        0.4411,
+        0.1557,
+        0.4031
+      ],
+      "opp_blunder_prob": 0.1323,
+      "concept_deltas": {
+        "material": 0.0066,
+        "king_safety": -0.2193,
+        "piece_activity": -0.2709,
+        "pawn_structure": 0.059,
+        "space": 0.3985,
+        "initiative": -0.1089
+      }
+    },
+    {
+      "rank": 4,
+      "uci": "c4d3",
+      "san": "Bd3",
+      "visits": 4,
+      "prior": 0.051106,
+      "p_human": 0.051106,
+      "q_ep": 0.5547,
+      "ep": 0.519,
+      "wdl": [
+        0.4412,
+        0.1557,
+        0.4031
+      ],
+      "opp_blunder_prob": 0.1324,
+      "concept_deltas": {
+        "material": 0.0066,
+        "king_safety": -0.2196,
+        "piece_activity": -0.2711,
+        "pawn_structure": 0.0591,
+        "space": 0.3984,
+        "initiative": -0.1088
+      }
+    },
+    {
+      "rank": 5,
+      "uci": "f3d4",
+      "san": "Nd4",
+      "visits": 4,
+      "prior": 0.049775,
+      "p_human": 0.049775,
+      "q_ep": 0.5564,
+      "ep": 0.5191,
+      "wdl": [
+        0.4412,
+        0.1557,
+        0.4031
+      ],
+      "opp_blunder_prob": 0.1324,
+      "concept_deltas": {
+        "material": 0.0064,
+        "king_safety": -0.2193,
+        "piece_activity": -0.2709,
+        "pawn_structure": 0.0589,
+        "space": 0.3985,
+        "initiative": -0.1086
+      }
+    }
+  ],
+  "objective_best": {
+    "uci": "c4f7",
+    "san": "Bxf7+"
+  },
+  "practical_best": {
+    "uci": "c4f7",
+    "san": "Bxf7+"
+  },
+  "practical_switched": false,
+  "practical_reason": "objective best is human-playable (no switch)",
+  "practical_pool": [
+    {
+      "san": "Nxe5",
+      "ep": 0.5218,
+      "p_human": 0.1091,
+      "utility": 0.5889
+    },
+    {
+      "san": "Bxf7+",
+      "ep": 0.5216,
+      "p_human": 0.0571,
+      "utility": 0.664
+    },
+    {
+      "san": "Nc3",
+      "ep": 0.519,
+      "p_human": 0.0567,
+      "utility": 0.5821
+    },
+    {
+      "san": "Bd3",
+      "ep": 0.519,
+      "p_human": 0.0511,
+      "utility": 0.5807
+    },
+    {
+      "san": "Nd4",
+      "ep": 0.5191,
+      "p_human": 0.0498,
+      "utility": 0.5821
+    }
+  ],
+  "root_blunder_prob": 0.0909,
+  "objective_ep": 0.6365
+}

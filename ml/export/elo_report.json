@@ -1,0 +1,521 @@
+{
+  "config": {
+    "sims": 12,
+    "condition_elo": 2200,
+    "openings_per_pair": 4,
+    "max_plies": 160,
+    "anchors": {
+      "sf_elo_1320": 1320.0,
+      "sf_elo_1600": 1600.0
+    },
+    "anchor_nodes": 1200,
+    "weak_nodes": [
+      1,
+      15,
+      50
+    ],
+    "checkpoint": "ml/checkpoints/smoke_v2/best.pt",
+    "onnx": "ml/export/chessformer-analysis.onnx",
+    "evaluator": "onnx",
+    "elapsed_sec": 425.4
+  },
+  "ratings": [
+    {
+      "engine": "sf_elo_1600",
+      "elo": 1600.0,
+      "elo_se": 0.0,
+      "anchor": 1600.0,
+      "games": 80,
+      "wins": 66,
+      "draws": 10,
+      "losses": 4
+    },
+    {
+      "engine": "sf_skill0_n50",
+      "elo": 1406.1,
+      "elo_se": 62.9,
+      "anchor": null,
+      "games": 80,
+      "wins": 58,
+      "draws": 7,
+      "losses": 15
+    },
+    {
+      "engine": "sf_skill0_n1",
+      "elo": 1343.8,
+      "elo_se": 61.9,
+      "anchor": null,
+      "games": 80,
+      "wins": 46,
+      "draws": 22,
+      "losses": 12
+    },
+    {
+      "engine": "sf_elo_1320",
+      "elo": 1320.0,
+      "elo_se": 0.0,
+      "anchor": 1320.0,
+      "games": 80,
+      "wins": 51,
+      "draws": 12,
+      "losses": 17
+    },
+    {
+      "engine": "sf_skill0_n15",
+      "elo": 1310.9,
+      "elo_se": 61.6,
+      "anchor": null,
+      "games": 80,
+      "wins": 45,
+      "draws": 19,
+      "losses": 16
+    },
+    {
+      "engine": "mix25_random",
+      "elo": 1117.6,
+      "elo_se": 64.2,
+      "anchor": null,
+      "games": 80,
+      "wins": 32,
+      "draws": 14,
+      "losses": 34
+    },
+    {
+      "engine": "chessformer_search",
+      "elo": 964.1,
+      "elo_se": 68.7,
+      "anchor": null,
+      "games": 80,
+      "wins": 3,
+      "draws": 47,
+      "losses": 30
+    },
+    {
+      "engine": "mix50_random",
+      "elo": 919.6,
+      "elo_se": 70.3,
+      "anchor": null,
+      "games": 80,
+      "wins": 10,
+      "draws": 26,
+      "losses": 44
+    },
+    {
+      "engine": "chessformer_policy",
+      "elo": 886.9,
+      "elo_se": 71.6,
+      "anchor": null,
+      "games": 80,
+      "wins": 1,
+      "draws": 39,
+      "losses": 40
+    },
+    {
+      "engine": "mix75_random",
+      "elo": 873.4,
+      "elo_se": 72.1,
+      "anchor": null,
+      "games": 80,
+      "wins": 6,
+      "draws": 27,
+      "losses": 47
+    },
+    {
+      "engine": "random",
+      "elo": 737.7,
+      "elo_se": 80.1,
+      "anchor": null,
+      "games": 80,
+      "wins": 0,
+      "draws": 21,
+      "losses": 59
+    }
+  ],
+  "pair_results": {
+    "sf_elo_1320 vs sf_elo_1600": {
+      "w": 0,
+      "d": 0,
+      "l": 8,
+      "games": 8,
+      "plies": 760
+    },
+    "sf_elo_1320 vs sf_skill0_n1": {
+      "w": 2,
+      "d": 4,
+      "l": 2,
+      "games": 8,
+      "plies": 861
+    },
+    "sf_elo_1320 vs sf_skill0_n15": {
+      "w": 2,
+      "d": 4,
+      "l": 2,
+      "games": 8,
+      "plies": 829
+    },
+    "sf_elo_1320 vs sf_skill0_n50": {
+      "w": 3,
+      "d": 1,
+      "l": 4,
+      "games": 8,
+      "plies": 610
+    },
+    "sf_elo_1320 vs random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 338
+    },
+    "sf_elo_1320 vs mix25_random": {
+      "w": 7,
+      "d": 0,
+      "l": 1,
+      "games": 8,
+      "plies": 687
+    },
+    "sf_elo_1320 vs mix50_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 442
+    },
+    "sf_elo_1320 vs mix75_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 324
+    },
+    "sf_elo_1320 vs chessformer_policy": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 381
+    },
+    "sf_elo_1320 vs chessformer_search": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 457
+    },
+    "sf_elo_1600 vs sf_skill0_n1": {
+      "w": 5,
+      "d": 0,
+      "l": 3,
+      "games": 8,
+      "plies": 609
+    },
+    "sf_elo_1600 vs sf_skill0_n15": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 771
+    },
+    "sf_elo_1600 vs sf_skill0_n50": {
+      "w": 7,
+      "d": 0,
+      "l": 1,
+      "games": 8,
+      "plies": 643
+    },
+    "sf_elo_1600 vs random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 260
+    },
+    "sf_elo_1600 vs mix25_random": {
+      "w": 5,
+      "d": 3,
+      "l": 0,
+      "games": 8,
+      "plies": 749
+    },
+    "sf_elo_1600 vs mix50_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 374
+    },
+    "sf_elo_1600 vs mix75_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 310
+    },
+    "sf_elo_1600 vs chessformer_policy": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 449
+    },
+    "sf_elo_1600 vs chessformer_search": {
+      "w": 4,
+      "d": 4,
+      "l": 0,
+      "games": 8,
+      "plies": 414
+    },
+    "sf_skill0_n1 vs sf_skill0_n15": {
+      "w": 3,
+      "d": 4,
+      "l": 1,
+      "games": 8,
+      "plies": 853
+    },
+    "sf_skill0_n1 vs sf_skill0_n50": {
+      "w": 3,
+      "d": 1,
+      "l": 4,
+      "games": 8,
+      "plies": 759
+    },
+    "sf_skill0_n1 vs random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 432
+    },
+    "sf_skill0_n1 vs mix25_random": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 753
+    },
+    "sf_skill0_n1 vs mix50_random": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 690
+    },
+    "sf_skill0_n1 vs mix75_random": {
+      "w": 5,
+      "d": 3,
+      "l": 0,
+      "games": 8,
+      "plies": 387
+    },
+    "sf_skill0_n1 vs chessformer_policy": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 341
+    },
+    "sf_skill0_n1 vs chessformer_search": {
+      "w": 4,
+      "d": 4,
+      "l": 0,
+      "games": 8,
+      "plies": 435
+    },
+    "sf_skill0_n15 vs sf_skill0_n50": {
+      "w": 2,
+      "d": 1,
+      "l": 5,
+      "games": 8,
+      "plies": 725
+    },
+    "sf_skill0_n15 vs random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 450
+    },
+    "sf_skill0_n15 vs mix25_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 600
+    },
+    "sf_skill0_n15 vs mix50_random": {
+      "w": 5,
+      "d": 3,
+      "l": 0,
+      "games": 8,
+      "plies": 552
+    },
+    "sf_skill0_n15 vs mix75_random": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 602
+    },
+    "sf_skill0_n15 vs chessformer_policy": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 287
+    },
+    "sf_skill0_n15 vs chessformer_search": {
+      "w": 5,
+      "d": 3,
+      "l": 0,
+      "games": 8,
+      "plies": 436
+    },
+    "sf_skill0_n50 vs random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 420
+    },
+    "sf_skill0_n50 vs mix25_random": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 649
+    },
+    "sf_skill0_n50 vs mix50_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 502
+    },
+    "sf_skill0_n50 vs mix75_random": {
+      "w": 8,
+      "d": 0,
+      "l": 0,
+      "games": 8,
+      "plies": 352
+    },
+    "sf_skill0_n50 vs chessformer_policy": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 378
+    },
+    "sf_skill0_n50 vs chessformer_search": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 285
+    },
+    "random vs mix25_random": {
+      "w": 0,
+      "d": 0,
+      "l": 8,
+      "games": 8,
+      "plies": 332
+    },
+    "random vs mix50_random": {
+      "w": 0,
+      "d": 3,
+      "l": 5,
+      "games": 8,
+      "plies": 965
+    },
+    "random vs mix75_random": {
+      "w": 0,
+      "d": 3,
+      "l": 5,
+      "games": 8,
+      "plies": 952
+    },
+    "random vs chessformer_policy": {
+      "w": 0,
+      "d": 8,
+      "l": 0,
+      "games": 8,
+      "plies": 579
+    },
+    "random vs chessformer_search": {
+      "w": 0,
+      "d": 7,
+      "l": 1,
+      "games": 8,
+      "plies": 527
+    },
+    "mix25_random vs mix50_random": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 705
+    },
+    "mix25_random vs mix75_random": {
+      "w": 7,
+      "d": 1,
+      "l": 0,
+      "games": 8,
+      "plies": 667
+    },
+    "mix25_random vs chessformer_policy": {
+      "w": 6,
+      "d": 2,
+      "l": 0,
+      "games": 8,
+      "plies": 618
+    },
+    "mix25_random vs chessformer_search": {
+      "w": 3,
+      "d": 4,
+      "l": 1,
+      "games": 8,
+      "plies": 653
+    },
+    "mix50_random vs mix75_random": {
+      "w": 4,
+      "d": 4,
+      "l": 0,
+      "games": 8,
+      "plies": 963
+    },
+    "mix50_random vs chessformer_policy": {
+      "w": 1,
+      "d": 6,
+      "l": 1,
+      "games": 8,
+      "plies": 657
+    },
+    "mix50_random vs chessformer_search": {
+      "w": 0,
+      "d": 7,
+      "l": 1,
+      "games": 8,
+      "plies": 689
+    },
+    "mix75_random vs chessformer_policy": {
+      "w": 0,
+      "d": 8,
+      "l": 0,
+      "games": 8,
+      "plies": 720
+    },
+    "mix75_random vs chessformer_search": {
+      "w": 1,
+      "d": 7,
+      "l": 0,
+      "games": 8,
+      "plies": 606
+    },
+    "chessformer_policy vs chessformer_search": {
+      "w": 0,
+      "d": 8,
+      "l": 0,
+      "games": 8,
+      "plies": 574
+    }
+  }
+}

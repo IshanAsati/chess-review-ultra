@@ -116,6 +116,15 @@ export interface MoveReview {
   lc0_wdl_d?: number | null;
   lc0_wdl_l?: number | null;
   lc0_ep_white?: number | null;
+  cf_wdl_w?: number | null;
+  cf_wdl_d?: number | null;
+  cf_wdl_l?: number | null;
+  cf_ep_white?: number | null;
+  cf_blunder_prob?: number | null;
+  cf_policy_prior?: number | null;
+  cf_top_policy?: number | null;
+  cf_concepts?: Record<string, number> | null;
+  cf_concept_deltas?: Record<string, number> | null;
   engine_disagreement?: number | null;
   is_fortress_suspect?: boolean;
   blunder_type?: string | null;

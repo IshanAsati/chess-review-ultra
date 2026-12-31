@@ -4,6 +4,20 @@
   "outputDirectory": "dist",
   "headers": [
     {
+      "source": "/ort/(.*)\\.wasm",
+      "headers": [
+        { "key": "Content-Type", "value": "application/wasm" },
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/ort/(.*)\\.mjs",
+      "headers": [
+        { "key": "Content-Type", "value": "text/javascript; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
       "source": "/stockfish/(.*)\\.wasm",
       "headers": [
         { "key": "Content-Type", "value": "application/wasm" },
@@ -31,6 +45,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/|stockfish/|models/|openings\\.json|eco_lines\\.json|practice_lessons\\.json|lc0_policy_map\\.json|puzzles\\.json|puzzles_pack\\.json|repertoires\\.json|endgames\\.json|assets/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|stockfish/|models/|ort/|openings\\.json|eco_lines\\.json|practice_lessons\\.json|lc0_policy_map\\.json|puzzles\\.json|puzzles_pack\\.json|repertoires\\.json|endgames\\.json|assets/).*)", "destination": "/index.html" }
   ]
 }

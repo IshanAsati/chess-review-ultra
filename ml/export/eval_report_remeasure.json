@@ -1,0 +1,244 @@
+{
+  "checkpoint": "ml/checkpoints/smoke_v2/best.pt",
+  "step": 1410,
+  "split": "val",
+  "n": 1000,
+  "loss": {
+    "loss": 3.3536695919036865,
+    "policy": 2.8963452339172364,
+    "wdl": 0.27751288616657255,
+    "blunder": 0.27344706642627714,
+    "concepts": 0.04308782929182053
+  },
+  "policy": {
+    "overall_top1": 0.225,
+    "overall_top3": 0.387,
+    "by_elo_band": {
+      "800": {
+        "n": 193,
+        "top1": 0.3160621761658031,
+        "top3": 0.5440414507772021
+      },
+      "1200": {
+        "n": 176,
+        "top1": 0.25,
+        "top3": 0.42613636363636365
+      },
+      "1600": {
+        "n": 177,
+        "top1": 0.1807909604519774,
+        "top3": 0.2824858757062147
+      },
+      "2000": {
+        "n": 161,
+        "top1": 0.17391304347826086,
+        "top3": 0.30434782608695654
+      }
+    }
+  },
+  "wdl": {
+    "brier": 0.1687660664319992,
+    "ece_win": 0.018096833523362874,
+    "by_elo_band": {
+      "800": {
+        "n": 193,
+        "brier": 0.1613
+      },
+      "1200": {
+        "n": 176,
+        "brier": 0.1815
+      },
+      "1600": {
+        "n": 177,
+        "brier": 0.1774
+      },
+      "2000": {
+        "n": 161,
+        "brier": 0.1709
+      }
+    }
+  },
+  "blunder": {
+    "auroc": 0.7609038422780998,
+    "positive_rate": 0.09300000220537186,
+    "pred_mean": 0.07713054120540619,
+    "at_thresholds": {
+      "0.1": {
+        "threshold": 0.1,
+        "precision": 0.2068,
+        "recall": 0.5269,
+        "f1": 0.297,
+        "flagged_rate": 0.237,
+        "tp": 49,
+        "fp": 188,
+        "fn": 44
+      },
+      "0.2": {
+        "threshold": 0.2,
+        "precision": 0.236,
+        "recall": 0.2258,
+        "f1": 0.2308,
+        "flagged_rate": 0.089,
+        "tp": 21,
+        "fp": 68,
+        "fn": 72
+      },
+      "0.3": {
+        "threshold": 0.3,
+        "precision": 0.3333,
+        "recall": 0.043,
+        "f1": 0.0762,
+        "flagged_rate": 0.012,
+        "tp": 4,
+        "fp": 8,
+        "fn": 89
+      },
+      "0.5": {
+        "threshold": 0.5,
+        "precision": null,
+        "recall": 0.0,
+        "f1": null,
+        "flagged_rate": 0.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 93
+      }
+    },
+    "by_elo_band": {
+      "800": {
+        "n": 193,
+        "auroc": 0.7104097452934662,
+        "positive_rate": 0.1088
+      },
+      "1200": {
+        "n": 176,
+        "auroc": 0.8427672955974843,
+        "positive_rate": 0.0966
+      },
+      "1600": {
+        "n": 177,
+        "auroc": 0.793471019320453,
+        "positive_rate": 0.1073
+      },
+      "2000": {
+        "n": 161,
+        "auroc": 0.6089743589743589,
+        "positive_rate": 0.0311
+      }
+    }
+  },
+  "concepts": {
+    "correlation": {
+      "material": 0.5718249067415542,
+      "king_safety": 0.45679604192078493,
+      "piece_activity": 0.6231296312943474,
+      "pawn_structure": 0.08544036374262014,
+      "space": 0.08974038673194147,
+      "initiative": 0.35221639427484713
+    },
+    "mean_correlation": 0.3631912874510159,
+    "mae": {
+      "material": 0.15559618175029755,
+      "king_safety": 0.11433803290128708,
+      "piece_activity": 0.13801877200603485,
+      "pawn_structure": 0.09862484782934189,
+      "space": 0.14612901210784912,
+      "initiative": 0.3054969608783722
+    }
+  },
+  "elo_histogram": {
+    "600": 58,
+    "700": 74,
+    "800": 60,
+    "900": 59,
+    "1000": 57,
+    "1100": 60,
+    "1200": 57,
+    "1300": 59,
+    "1400": 66,
+    "1500": 63,
+    "1600": 57,
+    "1700": 57,
+    "1800": 63,
+    "1900": 45,
+    "2000": 58,
+    "2100": 58,
+    "2200": 49,
+    "2300": 0,
+    "2400": 0
+  },
+  "concept_sanity": [
+    {
+      "name": "hanging_queen_drops_material",
+      "concept": "material",
+      "fen_safe": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "fen_bad": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNB1K2R w KQkq - 4 4",
+      "pred_safe": 0.4709,
+      "pred_bad": 0.4538,
+      "pred_dropped": true,
+      "target_safe": 0.5,
+      "target_bad": 0.0953,
+      "target_dropped": true
+    },
+    {
+      "name": "exposed_king_drops_king_safety",
+      "concept": "king_safety",
+      "fen_safe": "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 6 7",
+      "fen_bad": "r1b1r1k1/pppp1ppp/2n2n2/2b1p3/2B1P2q/2NP1N2/PPP2PP1/R1BQ1R1K w - - 0 1",
+      "pred_safe": 0.5152,
+      "pred_bad": 0.5316,
+      "pred_dropped": false,
+      "target_safe": 0.7685,
+      "target_bad": 0.4013,
+      "target_dropped": true
+    },
+    {
+      "name": "lost_rook_drops_piece_activity",
+      "concept": "piece_activity",
+      "fen_safe": "4k3/8/8/8/8/8/8/4K2R w - - 0 1",
+      "fen_bad": "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+      "pred_safe": 0.4578,
+      "pred_bad": 0.4637,
+      "pred_dropped": false,
+      "target_safe": 0.2275,
+      "target_bad": 0.0812,
+      "target_dropped": true
+    },
+    {
+      "name": "doubled_isolated_drops_pawn_structure",
+      "concept": "pawn_structure",
+      "fen_safe": "4k3/ppp5/8/8/8/8/PPP5/4K3 w - - 0 1",
+      "fen_bad": "4k3/1pp5/8/8/8/P7/P7/4K3 w - - 0 1",
+      "pred_safe": 0.401,
+      "pred_bad": 0.4002,
+      "pred_dropped": true,
+      "target_safe": 0.5,
+      "target_bad": 0.2142,
+      "target_dropped": true
+    },
+    {
+      "name": "backward_pawns_drop_space",
+      "concept": "space",
+      "fen_safe": "4k3/8/8/8/3PP3/8/8/4K3 w - - 0 1",
+      "fen_bad": "4k3/8/8/8/8/8/3PP3/4K3 w - - 0 1",
+      "pred_safe": 0.3381,
+      "pred_bad": 0.3387,
+      "pred_dropped": false,
+      "target_safe": 0.375,
+      "target_bad": 0.0,
+      "target_dropped": true
+    },
+    {
+      "name": "quiet_position_drops_initiative",
+      "concept": "initiative",
+      "fen_safe": "4k3/8/8/8/8/8/8/R3K3 w - - 0 1",
+      "fen_bad": "4k3/8/8/8/8/8/8/4K3 w - - 0 1",
+      "pred_safe": 0.434,
+      "pred_bad": 0.4334,
+      "pred_dropped": true,
+      "target_safe": 0.45,
+      "target_bad": 0.0,
+      "target_dropped": true
+    }
+  ]
+}

@@ -33,6 +33,7 @@ interface Props {
   animDurationMs?: number;
   clearShapesKey?: number;
   snapKey?: number;
+  overlay?: React.ReactNode;
 }
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -84,6 +85,7 @@ export const ChessBoardView: React.FC<Props> = ({
   animDurationMs = 135,
   clearShapesKey = 0,
   snapKey = 0,
+  overlay,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cgRef = useRef<Api | null>(null);
@@ -265,6 +267,7 @@ export const ChessBoardView: React.FC<Props> = ({
           <ClassIcon cls={badge.cls} size="board" title={badgeMeta.label} />
         </div>
       )}
+      {overlay}
     </div>
   );
 };

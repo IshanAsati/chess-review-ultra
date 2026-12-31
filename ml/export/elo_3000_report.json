@@ -1,0 +1,149 @@
+{
+  "config": {
+    "sims": 6,
+    "condition_elo": 2200,
+    "openings_per_pair": 16,
+    "openings": [
+      [
+        "e2e4",
+        "e7e5"
+      ],
+      [
+        "d2d4",
+        "d7d5"
+      ],
+      [
+        "e2e4",
+        "c7c5"
+      ],
+      [
+        "d2d4",
+        "g8f6"
+      ],
+      [
+        "c2c4",
+        "e7e5"
+      ],
+      [
+        "g1f3",
+        "d7d5"
+      ],
+      [
+        "e2e4",
+        "e7e6"
+      ],
+      [
+        "c2c4",
+        "c7c5"
+      ],
+      [
+        "e2e4",
+        "c7c6"
+      ],
+      [
+        "d2d4",
+        "e7e6"
+      ],
+      [
+        "d2d4",
+        "f7f5"
+      ],
+      [
+        "e2e4",
+        "d7d6"
+      ],
+      [
+        "d2d4",
+        "c7c5"
+      ],
+      [
+        "g1f3",
+        "g8f6"
+      ],
+      [
+        "c2c4",
+        "g8f6"
+      ],
+      [
+        "b2b3",
+        "e7e5"
+      ]
+    ],
+    "games_per_pair": 32,
+    "max_plies": 160,
+    "anchors": {
+      "sf_elo_3000": 3000.0,
+      "sf_elo_3190": 3190.0
+    },
+    "anchor_nodes": 5000,
+    "elo_anchors": [
+      3000,
+      3190
+    ],
+    "weak_nodes": [],
+    "hybrid": true,
+    "hybrid_nodes": [
+      5000
+    ],
+    "hybrid_threads": 1,
+    "checkpoint": "ml/checkpoints/smoke_v2/best.pt",
+    "onnx": "ml/export/chessformer-analysis.onnx",
+    "evaluator": "unknown",
+    "elapsed_sec": 98.3
+  },
+  "ratings": [
+    {
+      "engine": "chessformer_hybrid",
+      "elo": 3612.4,
+      "elo_se": 96.1,
+      "anchor": null,
+      "games": 64,
+      "wins": 57,
+      "draws": 7,
+      "losses": 0
+    },
+    {
+      "engine": "sf_elo_3190",
+      "elo": 3190.0,
+      "elo_se": 0.0,
+      "anchor": 3190.0,
+      "games": 64,
+      "wins": 8,
+      "draws": 22,
+      "losses": 34
+    },
+    {
+      "engine": "sf_elo_3000",
+      "elo": 3000.0,
+      "elo_se": 0.0,
+      "anchor": 3000.0,
+      "games": 64,
+      "wins": 6,
+      "draws": 21,
+      "losses": 37
+    }
+  ],
+  "pair_results": {
+    "sf_elo_3000 vs sf_elo_3190": {
+      "w": 6,
+      "d": 18,
+      "l": 8,
+      "games": 32,
+      "plies": 3982
+    },
+    "sf_elo_3000 vs chessformer_hybrid": {
+      "w": 0,
+      "d": 3,
+      "l": 29,
+      "games": 32,
+      "plies": 3243
+    },
+    "sf_elo_3190 vs chessformer_hybrid": {
+      "w": 0,
+      "d": 4,
+      "l": 28,
+      "games": 32,
+      "plies": 3500
+    }
+  }
+}

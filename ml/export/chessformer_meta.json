@@ -1,0 +1,57 @@
+{
+  "file": "chessformer-analysis.onnx",
+  "size_bytes": 21447559,
+  "opset": 17,
+  "inputs": [
+    "board_feat",
+    "self_elo",
+    "oppo_elo",
+    "legal_mask"
+  ],
+  "outputs": [
+    "wdl_probs",
+    "policy_probs",
+    "promo_probs",
+    "blunder_prob",
+    "concepts"
+  ],
+  "feature_channels": 28,
+  "elo_min": 600,
+  "elo_max": 2400,
+  "elo_step": 100,
+  "promo_order": [
+    "q",
+    "r",
+    "b",
+    "n"
+  ],
+  "concepts": [
+    "material",
+    "king_safety",
+    "piece_activity",
+    "pawn_structure",
+    "space",
+    "initiative"
+  ],
+  "model_config": {
+    "d_model": 256,
+    "n_heads": 8,
+    "n_layers": 6,
+    "d_ff": 448,
+    "n_feature_channels": 28,
+    "num_elo_buckets": 19,
+    "elo_dim": 64,
+    "n_concepts": 6,
+    "dropout": 0.0
+  },
+  "step": 1410,
+  "verified": true,
+  "max_abs_diff": {
+    "wdl_probs": 5.960464477539063e-08,
+    "policy_probs": 1.430511474609375e-06,
+    "promo_probs": 2.384185791015625e-07,
+    "blunder_prob": 1.1920928955078125e-07,
+    "concepts": 1.1920928955078125e-07
+  },
+  "opset_actual": 9223372036854775807
+}
