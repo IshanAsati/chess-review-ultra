@@ -1466,7 +1466,12 @@ export function App() {
           className="hr-page-host"
           style={{ display: activePage === 'human' ? 'flex' : 'none' }}
         >
-          <HumanReviewView prefs={prefs} onToast={showToast} active={activePage === 'human'} />
+          <HumanReviewView
+            prefs={prefs}
+            backendOnline={backendOnline}
+            onToast={showToast}
+            active={activePage === 'human'}
+          />
         </div>
       )}
 

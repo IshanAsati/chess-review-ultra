@@ -1910,7 +1910,10 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 /* Setup tab */
 .hr-setup { display: flex; flex-direction: column; gap: 10px; }
 .hr-setup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.hr-pgn { min-height: 164px; resize: vertical; line-height: 1.45; }
+.hr-pgn { min-height: 136px; resize: vertical; line-height: 1.45; }
+.hr-import-panel { display: flex; flex-direction: column; gap: 8px; }
+.hr-import-list { display: flex; flex-direction: column; gap: 6px; max-height: 210px; overflow-y: auto; }
+.hr-import-item { padding: 8px 10px; }
 .hr-sample-list { display: flex; flex-direction: column; gap: 6px; }
 .hr-sample-card {
   text-align: left; background: var(--bg-card); border: 1px solid var(--border);

@@ -8,10 +8,19 @@ import {
   ChevronRight,
   FlipVertical2,
   FolderOpen,
+  Link2,
   Pause,
   Play,
+  Search,
+  Sparkles,
   Target,
+  Upload,
 } from 'lucide-react';
+import {
+  fetchChessComPgnByUrl,
+  getChessComArchives,
+  getChessComMonthlyGames,
+} from '../engine/chesscomApi';
 import {
   analyzeGame,
   parsePgn,
@@ -24,7 +33,7 @@ import { MOTIF_LABELS } from '../humanReview/motifExtractor';
 import { applyOverlayToggles, buildOverlayModel, type OverlayToggles } from '../humanReview/visualOverlays';
 import type { FactPacket, MoveClassification, PlyReport, PolicySource } from '../humanReview/types';
 import { SAMPLE_GAMES, type SampleGame } from '../humanReview/sampleGames';
-import type { EvalSnapshot, MoveClass } from '../types';
+import type { ChessComGameItem, EvalSnapshot, MoveClass } from '../types';
 import { BoardOverlaySVG } from './BoardOverlaySVG';
 import { ChessBoardView } from './ChessBoardView';
 import { ClassIcon } from './ClassIcon';
@@ -33,9 +42,22 @@ import type { UserPrefs } from './SettingsModal';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const COLOR_NAMES = { w: 'White', b: 'Black' } as const;
+const OPERA_GAME_PGN = `[Event "Paris Opera Game"]
+[Site "Paris FRA"]
+[Date "1858.11.02"]
+[White "Paul Morphy"]
+[Black "Duke Karl / Count Isouard"]
+[WhiteElo "2500"]
+[BlackElo "1800"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7
+8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8
+13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
 interface HumanReviewViewProps {
   prefs: UserPrefs;
+  backendOnline?: boolean;
   onToast: (msg: string) => void;
   active?: boolean;
 }
@@ -390,7 +412,12 @@ function HealthPill({
   );
 }
 
-export function HumanReviewView({ prefs, onToast, active = true }: HumanReviewViewProps) {
+export function HumanReviewView({
+  prefs,
+  backendOnline = false,
+  onToast,
+  active = true,
+}: HumanReviewViewProps) {
   const [pgn, setPgn] = useState(SAMPLE_GAMES[0].pgn);
   const [playerColor, setPlayerColor] = useState<'w' | 'b'>(SAMPLE_GAMES[0].defaultColor);
   const [playerElo, setPlayerElo] = useState(1200);
@@ -401,6 +428,22 @@ export function HumanReviewView({ prefs, onToast, active = true }: HumanReviewVi
   const [tab, setTab] = useState<'review' | 'moves' | 'analysis'>('review');
   const [showSetup, setShowSetup] = useState(true);
   const [autoPlaying, setAutoPlaying] = useState(false);
+
+  // Import state (mirrors ImportModal Chess.com + URL + .pgn upload mechanics)
+  const [setupSource, setSetupSource] = useState<'chesscom' | 'pgn'>('pgn');
+  const [username, setUsername] = useState(() => {
+    try {
+      return localStorage.getItem('crl_user') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [gameUrl, setGameUrl] = useState('');
+  const [archives, setArchives] = useState<{ year: string; month: string; label: string }[]>([]);
+  const [selectedArchive, setSelectedArchive] = useState('');
+  const [importGames, setImportGames] = useState<ChessComGameItem[]>([]);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importError, setImportError] = useState('');
 
   const [reports, setReports] = useState<Array<PlyReport | undefined>>([]);
   const [result, setResult] = useState<AnalysisResult | null>(null);
@@ -563,12 +606,18 @@ export function HumanReviewView({ prefs, onToast, active = true }: HumanReviewVi
     onToast('Analysis cancelled');
   }, [onToast]);
 
-  const loadSample = useCallback(
-    (sample: SampleGame) => {
+  const loadImportedPgn = useCallback(
+    (nextPgn: string, opts?: { color?: 'w' | 'b'; elo?: number; label?: string }) => {
       abortRef.current?.abort();
-      setPgn(sample.pgn);
-      setPlayerColor(sample.defaultColor);
-      setOrientation(sample.defaultColor === 'w' ? 'white' : 'black');
+      setPgn(nextPgn);
+      if (opts?.color) {
+        setPlayerColor(opts.color);
+        setOrientation(opts.color === 'w' ? 'white' : 'black');
+      }
+      if (typeof opts?.elo === 'number' && Number.isFinite(opts.elo)) {
+        const snapped = Math.max(600, Math.min(2400, Math.round(opts.elo / 50) * 50));
+        setPlayerElo(snapped);
+      }
       setReports([]);
       setResult(null);
       setSelectedPly(0);
@@ -580,9 +629,119 @@ export function HumanReviewView({ prefs, onToast, active = true }: HumanReviewVi
       setAutoPlaying(false);
       setAnalysisState('idle');
       setShowSetup(true);
-      onToast(`Loaded sample: ${sample.title}`);
+      if (opts?.label) onToast(opts.label);
     },
     [onToast],
+  );
+
+  const rememberUser = (u: string) => {
+    setUsername(u);
+    try {
+      localStorage.setItem('crl_user', u);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const fetchMonthGames = async (user: string, year: string, month: string) => {
+    setImportLoading(true);
+    setImportError('');
+    try {
+      if (backendOnline) {
+        const res = await fetch(`/api/chesscom/${encodeURIComponent(user)}/games/${year}/${month}?limit=40`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Could not load games.');
+        setImportGames(data.games || []);
+      } else {
+        setImportGames(await getChessComMonthlyGames(user, year, month, 40));
+      }
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to load monthly games.');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const fetchChessComArchives = async () => {
+    const user = username.trim();
+    if (!user) return;
+    setImportLoading(true);
+    setImportError('');
+    setImportGames([]);
+    try {
+      let list: { year: string; month: string; label: string }[] = [];
+      if (backendOnline) {
+        const res = await fetch(`/api/chesscom/${encodeURIComponent(user)}/archives`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Could not load archives.');
+        list = data.archives || [];
+      } else {
+        list = await getChessComArchives(user);
+      }
+      setArchives(list);
+      if (list.length > 0) {
+        setSelectedArchive(list[0].label);
+        await fetchMonthGames(user, list[0].year, list[0].month);
+      } else {
+        setImportError('No public games found for this user.');
+      }
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to reach Chess.com API.');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handleFetchUrl = async () => {
+    if (!gameUrl.trim()) return;
+    setImportLoading(true);
+    setImportError('');
+    try {
+      let resolvedPgn = '';
+      if (backendOnline) {
+        const res = await fetch('/api/chesscom/fetch-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: gameUrl.trim(), username: username.trim() || null }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Could not resolve game URL.');
+        resolvedPgn = data.pgn;
+      } else {
+        const data = await fetchChessComPgnByUrl(gameUrl.trim(), username.trim() || null);
+        resolvedPgn = data.pgn;
+      }
+      loadImportedPgn(resolvedPgn, { label: 'Loaded game from URL — click Analyze game' });
+      setSetupSource('pgn');
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to fetch game URL.');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handlePickChessComGame = (g: ChessComGameItem) => {
+    const u = username.trim().toLowerCase();
+    const isBlack = u && g.black.toLowerCase() === u;
+    const isWhite = u && g.white.toLowerCase() === u;
+    const color: 'w' | 'b' = isBlack ? 'b' : 'w';
+    const elo = isBlack ? g.black_rating ?? undefined : isWhite ? g.white_rating ?? undefined : g.white_rating ?? undefined;
+    loadImportedPgn(g.pgn, {
+      color,
+      elo,
+      label: `Loaded ${g.white} vs ${g.black}`,
+    });
+    setSetupSource('pgn');
+  };
+
+  const loadSample = useCallback(
+    (sample: SampleGame) => {
+      loadImportedPgn(sample.pgn, {
+        color: sample.defaultColor,
+        label: `Loaded sample: ${sample.title}`,
+      });
+    },
+    [loadImportedPgn],
   );
 
   const goToPly = useCallback(
@@ -1034,36 +1193,171 @@ export function HumanReviewView({ prefs, onToast, active = true }: HumanReviewVi
             </div>
 
             <div className="hr-setup">
-              <div className="hr-setup-head">
-                <span className="section-title">Game PGN</span>
-                <span className="muted-tiny">
-                  {parsedPreview ? `${parsedPreview.moves.length} plies · ${resultLabel}` : 'Unreadable PGN'}
-                </span>
+              <div className="hr-seg2" role="tablist" aria-label="Import source">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={setupSource === 'chesscom'}
+                  className={setupSource === 'chesscom' ? 'active' : ''}
+                  onClick={() => setSetupSource('chesscom')}
+                >
+                  Chess.com
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={setupSource === 'pgn'}
+                  className={setupSource === 'pgn' ? 'active' : ''}
+                  onClick={() => setSetupSource('pgn')}
+                >
+                  PGN / Samples
+                </button>
               </div>
-              <textarea
-                className="pgn-textarea hr-pgn"
-                value={pgn}
-                spellCheck={false}
-                onChange={(e) => {
-                  setPgn(e.target.value);
-                  setAnalysisState('idle');
-                  setError(null);
-                }}
-                placeholder="Paste a PGN here, or pick a sample game below."
-              />
-              <div className="hr-sample-list">
-                {SAMPLE_GAMES.map((sample) => (
-                  <button
-                    key={sample.id}
-                    type="button"
-                    className={`hr-sample-card${activeSampleId === sample.id ? ' active' : ''}`}
-                    onClick={() => loadSample(sample)}
-                  >
-                    <span className="hr-sample-title">{sample.title}</span>
-                    <span className="hr-sample-blurb">{sample.blurb}</span>
-                  </button>
-                ))}
-              </div>
+
+              {setupSource === 'chesscom' ? (
+                <div className="hr-import-panel">
+                  <div className="chesscom-search-row">
+                    <input
+                      type="text"
+                      placeholder="Chess.com username..."
+                      value={username}
+                      onChange={(e) => rememberUser(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && void fetchChessComArchives()}
+                    />
+                    <button
+                      className="primary-btn sm"
+                      onClick={() => void fetchChessComArchives()}
+                      disabled={importLoading || !username.trim()}
+                    >
+                      <Search size={12} /> {importLoading ? '...' : 'Browse'}
+                    </button>
+                  </div>
+                  <div className="chesscom-search-row">
+                    <input
+                      type="text"
+                      placeholder="Or paste game URL..."
+                      value={gameUrl}
+                      onChange={(e) => setGameUrl(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && void handleFetchUrl()}
+                    />
+                    <button
+                      className="ghost-btn sm"
+                      onClick={() => void handleFetchUrl()}
+                      disabled={importLoading || !gameUrl.trim()}
+                    >
+                      <Link2 size={12} /> Fetch
+                    </button>
+                  </div>
+                  {archives.length > 0 && (
+                    <select
+                      className="compact-select full"
+                      value={selectedArchive}
+                      onChange={(e) => {
+                        const label = e.target.value;
+                        setSelectedArchive(label);
+                        const [yr, mo] = label.split('-');
+                        void fetchMonthGames(username.trim(), yr, mo);
+                      }}
+                    >
+                      {archives.map((a) => (
+                        <option key={a.label} value={a.label}>
+                          {a.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {importError && <div className="error-banner">{importError}</div>}
+                  <div className="hr-import-list">
+                    {importGames.map((g, i) => (
+                      <button
+                        key={`${g.url}-${i}`}
+                        type="button"
+                        className="game-list-item hr-import-item"
+                        onClick={() => handlePickChessComGame(g)}
+                      >
+                        <div className="game-list-players">
+                          <span>
+                            <span className="inline-dot white" /> <strong>{g.white}</strong> ({g.white_rating ?? '?'})
+                          </span>
+                          <span>
+                            <span className="inline-dot black" /> <strong>{g.black}</strong> ({g.black_rating ?? '?'})
+                          </span>
+                        </div>
+                        <div className="game-list-meta">
+                          <span className="tag">{g.time_class}</span>
+                        </div>
+                      </button>
+                    ))}
+                    {!importLoading && importGames.length === 0 && !importError && (
+                      <div className="muted-tiny" style={{ padding: '6px 2px' }}>
+                        Enter a username to pick any recent Chess.com game — your side and rating fill in automatically.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="hr-setup-head">
+                    <span className="section-title">Game PGN</span>
+                    <span className="muted-tiny">
+                      {parsedPreview ? `${parsedPreview.moves.length} plies · ${resultLabel}` : 'Unreadable PGN'}
+                    </span>
+                  </div>
+                  <textarea
+                    className="pgn-textarea hr-pgn"
+                    value={pgn}
+                    spellCheck={false}
+                    onChange={(e) => {
+                      setPgn(e.target.value);
+                      setAnalysisState('idle');
+                      setError(null);
+                    }}
+                    placeholder="Paste a PGN here, upload a .pgn file, or pick a sample below."
+                  />
+                  <div className="row-btns wrap">
+                    <label className="ghost-btn sm file-label">
+                      <Upload size={12} /> Upload .pgn
+                      <input
+                        type="file"
+                        accept=".pgn,.txt"
+                        hidden
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          file.text().then((txt) => loadImportedPgn(txt, { label: `Loaded ${file.name}` }));
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="ghost-btn sm"
+                      onClick={() =>
+                        loadImportedPgn(OPERA_GAME_PGN, {
+                          color: 'w',
+                          elo: 1800,
+                          label: 'Loaded sample: Opera Game (1858)',
+                        })
+                      }
+                    >
+                      <Sparkles size={12} /> Opera Game
+                    </button>
+                  </div>
+                  <div className="hr-sample-list">
+                    {SAMPLE_GAMES.map((sample) => (
+                      <button
+                        key={sample.id}
+                        type="button"
+                        className={`hr-sample-card${activeSampleId === sample.id ? ' active' : ''}`}
+                        onClick={() => loadSample(sample)}
+                      >
+                        <span className="hr-sample-title">{sample.title}</span>
+                        <span className="hr-sample-blurb">{sample.blurb}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               <div className="hr-slider-row">
                 <span className="section-title">Your rating</span>
                 <span className="hr-slider-val">{playerElo}</span>
