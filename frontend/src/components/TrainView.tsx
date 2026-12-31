@@ -5,6 +5,7 @@ import {
   BookOpen,
   Calendar,
   Compass,
+  Cpu,
   Database,
   Download,
   ExternalLink,
@@ -14,7 +15,6 @@ import {
   Puzzle,
   RefreshCw,
   Shield,
-  Sparkles,
   Target,
   Timer,
   TrendingUp,
@@ -470,7 +470,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
             const { next, delta } = applyPuzzleResult(profile, puzzle.id, puzzle.rating, puzzle.themes, true);
             setProfile(next);
             setLastDelta(delta);
-            onToast(`Solved! Chess Ultra Elo ${delta >= 0 ? '+' : ''}${delta}`);
+            onToast(`Solved (${delta >= 0 ? '+' : ''}${delta})`);
           } else {
             onToast('Solved! (Rating already updated on first miss)');
           }
@@ -569,7 +569,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
         const { next, delta } = applyPuzzleResult(profile, puzzle.id, puzzle.rating, puzzle.themes, false);
         setProfile(next);
         setLastDelta(delta);
-        onToast(`Wrong (${mv.san})! Ultra Elo ${delta}`);
+        onToast(`Wrong (${mv.san}, ${delta})`);
       } else {
         onToast(`Wrong (${mv.san}) — snapping back!`);
       }
@@ -595,7 +595,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
       setProfile(next);
       savePuzzleProfile(next);
       setAccountOpen(false);
-      onToast(`Linked ${acct.username}! Baseline Chess Ultra Puzzle Elo: ${baseline}`);
+      onToast(`Linked ${acct.username}. Baseline Elo: ${baseline}`);
       if (subTab === 'puzzles' && tuples.length > 0) {
         const p = pickNextPuzzle(tuples, baseline, { band: 130 });
         if (p) mountPuzzle(p);
@@ -700,7 +700,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
         <div className="train-tabs">
           {([
             ['repertoires', 'Repertoires', BookOpen],
-            ['practice', 'Practice', Sparkles],
+            ['practice', 'Practice', Target],
             ['puzzles', 'Puzzles', Puzzle],
             ['tactics', 'Tactics', Target],
             ['coords', 'Coordinates', Compass],
@@ -774,7 +774,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
                 <Target size={20} className="brand-icon" /> Tactics Training by Motif
               </h2>
               <p className="muted-sub">
-                Drill real Lichess CC0 puzzles sorted by tactical theme and difficulty — updates your Chess Ultra Puzzle Elo!
+                Drill real Lichess CC0 puzzles sorted by theme and rating — updates your local puzzle Elo.
               </p>
             </div>
             <select
@@ -1144,7 +1144,7 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
 
                     {(pStatus === 'solved' || pStatus === 'failed') && (
                       <button className="ghost-btn sm" disabled={postBusy} onClick={handlePostAnalysis}>
-                        <Sparkles size={12} /> {postBusy ? 'Analyzing…' : 'SF19 Lines'}
+                        <Cpu size={12} /> {postBusy ? 'Analyzing…' : 'SF19 Lines'}
                       </button>
                     )}
 
@@ -1214,8 +1214,8 @@ export const TrainView: React.FC<Props> = ({ prefs, initialSubTab = 'puzzles', o
               </button>
             </div>
             <p className="muted-sub" style={{ marginTop: 0 }}>
-              No password needed — stored 100% locally in your browser. Link your Chess.com or Lichess username to fetch your real
-              puzzle rating as your baseline, then grow your <strong>Chess Ultra Puzzle Elo</strong>!
+              No password needed — stored locally in your browser. Link a Chess.com or Lichess username to seed your
+              baseline puzzle rating and track your <strong>Chess Ultra Puzzle Elo</strong>.
             </p>
             <div className="tab-strip">
               <button className={linkPlatform === 'chesscom' ? 'active' : ''} onClick={() => setLinkPlatform('chesscom')}>

@@ -12,7 +12,6 @@ import {
   Pause,
   Play,
   Search,
-  Sparkles,
   Target,
   Upload,
 } from 'lucide-react';
@@ -1387,7 +1386,7 @@ export function HumanReviewView({
                         })
                       }
                     >
-                      <Sparkles size={12} /> Opera Game
+                      Opera Game
                     </button>
                   </div>
                   <div className="hr-sample-list">

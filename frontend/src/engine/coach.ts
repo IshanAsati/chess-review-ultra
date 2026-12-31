@@ -14,8 +14,8 @@ const PIECE_FULL: Record<string, string> = {
 function motifPhrase(motifs: string[]): string {
   if (motifs.includes('back_rank_mate')) return 'delivering a back-rank checkmate';
   if (motifs.includes('checkmate')) return 'delivering checkmate';
-  if (motifs.includes('double_check')) return 'with a crushing double check';
-  if (motifs.includes('discovered_check')) return 'unleashing a discovered check';
+  if (motifs.includes('double_check')) return 'with a double check';
+  if (motifs.includes('discovered_check')) return 'opening a discovered check';
   if (motifs.includes('skewer')) return 'skewering two pieces';
   if (motifs.includes('fork')) return 'creating a dangerous fork';
   if (motifs.includes('pin')) return 'pinning a key piece';
@@ -45,17 +45,17 @@ function timeCallout(m: MoveReview): string {
 function neuralCallout(m: MoveReview): string {
   const notes: string[] = [];
   if (['brilliant', 'great', 'best'].includes(m.classification) && m.policy_prior != null && m.policy_prior < 0.14) {
-    notes.push(`Only ${Math.round(m.policy_prior * 100)}% Lc0 intuition — deeply hidden find!`);
+    notes.push(`Low Lc0 prior (${Math.round(m.policy_prior * 100)}%) — hard move to spot.`);
   } else if (
     ['blunder', 'mistake'].includes(m.classification) &&
     m.policy_prior != null &&
     m.policy_prior >= 0.28 &&
     !m.is_garbage_time
   ) {
-    notes.push(`It looks tempting (${Math.round(m.policy_prior * 100)}% intuition!), making it an easy blind spot.`);
+    notes.push(`Common human try (${Math.round(m.policy_prior * 100)}% Lc0 prior), easy to overlook the refutation.`);
   }
   if (m.is_fortress_suspect) {
-    notes.push('Fortress/disagreement alert: Stockfish and Lc0 evaluate this differently!');
+    notes.push('Stockfish and Lc0 disagree here (possible fortress).');
   }
   return notes.length ? ` ${notes.join(' ')}` : '';
 }
@@ -72,7 +72,7 @@ export function generateMoveComment(m: MoveReview, isLastBook = false): string {
 
   if (cls === 'book') {
     if (isLastBook && m.opening_name) {
-      return `Last book move in the ${m.opening_name} (${m.opening_eco || ''}). Entering original play next!`;
+      return `Last book move in the ${m.opening_name} (${m.opening_eco || ''}). Leaving theory next.`;
     }
     if (m.opening_name) return `Standard theory in the ${m.opening_name} (${m.opening_eco || ''}).`;
     return 'A recognized opening book move.';
@@ -82,35 +82,35 @@ export function generateMoveComment(m: MoveReview, isLastBook = false): string {
     if (m.sacrifice) {
       const pName = PIECE_FULL[m.sacrifice.piece.toUpperCase()] || m.sacrifice.piece.toLowerCase();
       const cap = m.sacrifice.opponent_capture_san
-        ? ` If accepted with ${m.sacrifice.opponent_capture_san}, you stay in command (${evalStr}).`
-        : ` Position stays strong (${evalStr}).`;
-      return `Brilliant! ${m.san} sacrifices the ${pName} on ${m.sacrifice.square}.${cap}${nNote}`;
+        ? ` If ${m.sacrifice.opponent_capture_san}, you stay ahead (${evalStr}).`
+        : ` Position holds (${evalStr}).`;
+      return `Brilliant sacrifice of the ${pName} on ${m.sacrifice.square}.${cap}${nNote}`;
     }
-    return `Brilliant find! ${m.san} is an inspired sacrifice (${evalStr}).${nNote}`;
+    return `Sound sacrifice (${evalStr}).${nNote}`;
   }
   if (cls === 'great') {
-    if (m.motifs.includes('checkmate')) return `Checkmate! ${m.san} finishes the game cleanly.`;
+    if (m.motifs.includes('checkmate')) return `Checkmate. ${m.san} ends the game.`;
     if (m.secondary_flags.includes('only_move')) {
-      return `Great move! ${m.san} is the only strong continuation${mText ? ` (${mText})` : ''}. Everything else collapses.${nNote}`;
+      return `Great move — ${m.san} is the only strong continuation${mText ? ` (${mText})` : ''}.${nNote}`;
     }
-    return `Great move! ${m.san} turns the tide of the game (${evalStr}).${nNote}`;
+    return `Great move — ${m.san} shifts the evaluation in your favor (${evalStr}).${nNote}`;
   }
   if (cls === 'tricky') {
     if (m.opp_best_policy != null && m.opp_gap_after != null && m.opp_best_policy <= 0.3 && threatSan) {
-      return `Tricky! ${m.san} sets a sneaky trap — opponent's only refutation (${threatSan}) has just ${Math.round(
+      return `Tricky practical try — only ${threatSan} refutes it (${Math.round(
         m.opp_best_policy * 100
-      )}% intuition, else they lose ${Math.round(m.opp_gap_after * 100)}+ EP!`;
+      )}% Lc0 prior), otherwise Black drops ${Math.round(m.opp_gap_after * 100)}+ EP.`;
     }
     if (m.opp_gap_after != null && m.opp_gap_after >= 0.14 && threatSan) {
-      return `Tricky! ${m.san} isn't the engine's top choice, but it sets a dangerous trap — your opponent must find ${threatSan} or lose ${Math.round(
+      return `Tricky try — not the top engine line, but the opponent must find ${threatSan} or drop ${Math.round(
         m.opp_gap_after * 100
-      )}+ EP!`;
+      )}+ EP.`;
     }
-    return `Tricky! ${m.san} poses sharp practical problems for your opponent (${evalStr}).`;
+    return `Tricky practical move posing concrete problems (${evalStr}).`;
   }
   if (cls === 'best') {
-    if (m.motifs.includes('checkmate')) return `Checkmate! ${m.san} finishes the game cleanly.`;
-    return mText ? `${m.san} is the best move, ${mText} (${evalStr}).${nNote}` : `${m.san} is the engine's top choice (${evalStr}).${nNote}`;
+    if (m.motifs.includes('checkmate')) return `Checkmate. ${m.san} ends the game.`;
+    return mText ? `${m.san} is the top move, ${mText} (${evalStr}).${nNote}` : `${m.san} is the engine's top choice (${evalStr}).${nNote}`;
   }
   if (cls === 'excellent') {
     return `Strong move.${bestSan && bestSan !== m.san ? ` ${bestSan} was slightly sharper.` : ''} Eval: ${evalStr}.`;
@@ -120,23 +120,23 @@ export function generateMoveComment(m: MoveReview, isLastBook = false): string {
   }
   if (cls === 'miss') {
     if (m.secondary_flags.includes('missed_mate') && bestSan) {
-      return `Miss! ${bestSan} started a forced checkmate. Your opponent escaped to ${evalStr}.${tNote}`;
+      return `Miss. ${bestSan} started a forced mate; the position dropped to ${evalStr}.${tNote}`;
     }
     if (bestSan && bestSan !== m.san) {
-      return `Miss! You overlooked ${bestSan}, leaving ${epLostPct} EP on the table.${tNote}`;
+      return `Miss. ${bestSan} was stronger, costing ${epLostPct} EP.${tNote}`;
     }
-    return `Miss! A strong tactical chance slipped away here.${tNote}`;
+    return `Miss. A clear tactical chance was missed here.${tNote}`;
   }
   if (cls === 'inaccuracy') {
-    return `Inaccuracy.${bestSan && bestSan !== m.san ? ` ${bestSan} was stronger.` : ''}${threatSan ? ` Watch out for ${threatSan}.` : ''} Gives back ${epLostPct} EP (${evalStr}).${tNote}`;
+    return `Inaccuracy.${bestSan && bestSan !== m.san ? ` ${bestSan} was stronger.` : ''}${threatSan ? ` Watch ${threatSan}.` : ''} Costs ${epLostPct} EP (${evalStr}).${tNote}`;
   }
   if (cls === 'mistake') {
-    return `Mistake.${bestSan && bestSan !== m.san ? ` ${bestSan} was better.` : ''}${threatSan ? ` Opponent can punish with ${threatSan}.` : ''} Drops ${epLostPct} EP (${evalStr}).${tNote}${nNote}`;
+    return `Mistake.${bestSan && bestSan !== m.san ? ` ${bestSan} was better.` : ''}${threatSan ? ` Refutation: ${threatSan}.` : ''} Drops ${epLostPct} EP (${evalStr}).${tNote}${nNote}`;
   }
   if (m.secondary_flags.includes('allowed_mate') && m.eval_after.mate !== null) {
-    return `Blunder! ${m.san} allows forced checkmate in ${Math.abs(m.eval_after.mate)}.${bestSan && bestSan !== m.san ? ` ${bestSan} kept you alive.` : ''}${tNote}`;
+    return `Blunder. ${m.san} allows mate in ${Math.abs(m.eval_after.mate)}.${bestSan && bestSan !== m.san ? ` ${bestSan} held the position.` : ''}${tNote}`;
   }
-  return `Blunder! ${m.san} swings the game heavily${mText ? ` (${mText})` : ''} (−${epLostPct} EP).${threatSan ? ` Refutation: ${threatSan}.` : ''}${bestSan && bestSan !== m.san ? ` ${bestSan} was needed instead.` : ''}${tNote}${nNote}`;
+  return `Blunder. ${m.san} drops ${epLostPct} EP${mText ? ` (${mText})` : ''}.${threatSan ? ` Refutation: ${threatSan}.` : ''}${bestSan && bestSan !== m.san ? ` ${bestSan} was needed.` : ''}${tNote}${nNote}`;
 }
 
 export interface CoachArrowShape {
@@ -267,8 +267,8 @@ export function generateGameSummary(
   }
   const br = (white.counts.brilliant || 0) + (black.counts.brilliant || 0);
   const tr = (white.counts.tricky || 0) + (black.counts.tricky || 0);
-  if (br) parts.push(`${br} Brilliant sacrifice(s)!`);
-  if (tr) parts.push(`${tr} Tricky practical trap(s)!`);
+  if (br) parts.push(`${br} brilliant sacrifice${br === 1 ? '' : 's'}.`);
+  if (tr) parts.push(`${tr} tricky move${tr === 1 ? '' : 's'}.`);
   if ((white.clock_stats?.rushed_blunders || 0) + (black.clock_stats?.rushed_blunders || 0) > 0) {
     parts.push(
       `Rushed errors (≤2.5s): ${white.name} ${white.clock_stats?.rushed_blunders || 0}, ${black.name} ${black.clock_stats?.rushed_blunders || 0}.`

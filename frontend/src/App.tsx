@@ -22,8 +22,8 @@ import {
   Play,
   Rainbow,
   RotateCcw,
+  Search,
   Settings2,
-  Sparkles,
   Swords,
   Target,
   Trash2,
@@ -646,7 +646,7 @@ export function App() {
       setProgressMsg(
         `Parsing PGN & initializing ${
           effectiveEngineType === 'hybrid'
-            ? 'Hybrid ULTRA (SF19 + Lc0 CUDA12 Oracle)'
+            ? 'SF19 + Lc0 (Local GPU)'
             : effectiveEngineType === 'lc0'
             ? 'Lc0 CUDA12 GPU'
             : 'Stockfish 19'
@@ -1048,7 +1048,7 @@ export function App() {
         setPuzzleHint(true);
         setPuzzleHintStep(2);
         playMoveSound({ cls: 'great' }, muted);
-        showToast(`Nailed it! ${puzzleMove.best_move_san || uci} was best!`);
+        showToast(`Correct — ${puzzleMove.best_move_san || uci} is best.`);
       } else {
         const nextTries = puzzleTries + 1;
         setPuzzleTries(nextTries);
@@ -1405,7 +1405,9 @@ export function App() {
       <header className="topbar">
         <div className="brand-and-nav">
           <button className="brand brand-btn" onClick={() => setActivePage('home')}>
-            <Sparkles size={18} className="brand-icon" />
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="brand-icon" aria-hidden="true">
+              <path d="M5 17h14v2H5v-2zm0-2l-1.5-8L8 10.5 12 5l4 5.5L20.5 7 19 15H5z" />
+            </svg>
             <span>Chess Ultra</span>
           </button>
           <nav className="site-nav">
@@ -1416,7 +1418,7 @@ export function App() {
               <Swords size={13} /> Bots
             </button>
             <button className={activePage === 'review' ? 'active' : ''} onClick={() => setActivePage('review')}>
-              <Sparkles size={13} /> Review
+              <Search size={13} /> Review
             </button>
             <button className={activePage === 'train' ? 'active' : ''} onClick={() => setActivePage('train')}>
               <BookOpen size={13} /> Train
@@ -1802,47 +1804,18 @@ export function App() {
           {!review ? (
             <div className="welcome-card">
               <div className="welcome-badge-row">
-                {(['brilliant', 'great', 'tricky', 'best', 'blunder'] as const).map((c) => (
+                {(['brilliant', 'great', 'best', 'mistake', 'blunder'] as const).map((c) => (
                   <ClassIcon key={c} cls={c} size="lg" />
                 ))}
               </div>
-              <h1>Chess.com-calibrated Game Review ULTRA</h1>
+              <h1>Game Review</h1>
               <p>
-                {backendOnline ? (
-                  <>
-                    Connected to local <strong>SF19 + Lc0 RTX 4050</strong> for full neural policy oracles, entropy
-                    complexity, sharpness, and fortress alerts — plus <strong>Stockfish 19 WASM</strong> right in the
-                    browser.
-                  </>
-                ) : (
-                  <>
-                    Runs <strong>100% inside your browser</strong> using <strong>Stockfish 19 WASM (1.8 MB)</strong> +{' '}
-                    <strong>Lc0 791556 FP16 ONNX</strong> neural intuition, <strong>3,865 ECO openings</strong>,{' '}
-                    <strong>Lichess 7-piece Syzygy API</strong>, and direct <strong>Chess.com</strong> import.
-                  </>
-                )}{' '}
-                Press <kbd>Ctrl+K</kbd> anytime.
+                {backendOnline
+                  ? 'Import a Chess.com game or PGN to review with local Stockfish 19 and Lc0.'
+                  : 'Import a Chess.com game or PGN to review in the browser with Stockfish 19 and Lc0.'}
               </p>
-              <div className="welcome-stats">
-                <div>
-                  <strong>{engineBadgeText}</strong>
-                  <span>{backendOnline ? 'Primary Engine' : 'Browser Engine'}</span>
-                </div>
-                <div>
-                  <strong>{backendOnline && health ? health.syzygy_files : 'TB7 API'}</strong>
-                  <span>{backendOnline ? 'Syzygy TB files' : 'Endgame Tablebase'}</span>
-                </div>
-                <div>
-                  <strong>{health?.book_entries ?? 3865}</strong>
-                  <span>ECO Openings</span>
-                </div>
-                <div>
-                  <strong>12 Classes</strong>
-                  <span>!! · ! · !? · Blunder Taxonomy</span>
-                </div>
-              </div>
               <button className="primary-btn lg" onClick={() => setImportOpen(true)}>
-                <FolderOpen size={17} /> Import Chess.com Game or PGN
+                <FolderOpen size={17} /> Import game
               </button>
             </div>
           ) : (
@@ -1903,7 +1876,7 @@ export function App() {
                         {puzzleStatus === 'idle' &&
                           `Instead of ${puzzleMove.san} (${CLASS_META[puzzleMove.classification].label}), find the strongest move on the board!`}
                         {puzzleStatus === 'solved' &&
-                          `Nailed it! ${puzzleMove.best_move_san} was the engine's top choice!`}
+                          `Correct — ${puzzleMove.best_move_san} is the top move.`}
                         {puzzleStatus === 'failed' &&
                           `Solution: ${puzzleMove.best_move_san} (${puzzleMove.coach_comment})`}
                       </p>
@@ -2443,7 +2416,7 @@ export function App() {
                           </button>
                         ))}
                         <div className="diag-card">
-                          <div className="section-title">ULTRA V3 Classification Diagnostics</div>
+                          <div className="section-title">Classification details</div>
                           <div className="diag-line">
                             <span>Reason:</span>
                             <strong>{currentMove.classification_reason}</strong>

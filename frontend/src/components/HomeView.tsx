@@ -8,7 +8,7 @@ import {
   FlipVertical2,
   Pause,
   Play,
-  Sparkles,
+  Search,
   Swords,
 } from 'lucide-react';
 import { BotAvatar } from '../bots/BotAvatar';
@@ -164,7 +164,7 @@ export const HomeView: React.FC<Props> = ({
 
           <div className="studio-actions">
             <button className="primary-btn lg" onClick={onImportGame}>
-              <Sparkles size={16} /> Review a game
+              <Search size={16} /> Review a game
             </button>
             <button className="ghost-btn lg" onClick={() => onPlayBots('hikaru')}>
               <Swords size={16} /> Play 36 bots

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { History, Link2, Search, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { History, Link2, Search, Trash2, Upload, X } from 'lucide-react';
 import {
   fetchChessComPgnByUrl,
   getChessComArchives,
@@ -201,7 +201,7 @@ export const ImportModal: React.FC<Props> = ({
       : engineType === 'wasm'
       ? 'Run Browser SF19 Review'
       : engineType === 'hybrid'
-      ? 'Run Hybrid ULTRA Review'
+      ? 'Run Hybrid Review'
       : engineType === 'lc0'
       ? 'Run Lc0 GPU Review'
       : 'Run SF19 3-Pass Review';
@@ -222,7 +222,7 @@ export const ImportModal: React.FC<Props> = ({
             <select value={engineType} onChange={(e) => setEngineType(e.target.value as EngineType)}>
               {backendOnline && (
                 <>
-                  <option value="hybrid">Hybrid ULTRA (SF19 + Lc0 RTX 4050 Oracle)</option>
+                  <option value="hybrid">SF19 + Lc0 (Local GPU)</option>
                   <option value="lc0">Lc0 v0.32.1 (RTX 4050 CUDA FP16)</option>
                   <option value="stockfish">Stockfish 19 (CPU 12T NNUE)</option>
                 </>
@@ -259,15 +259,15 @@ export const ImportModal: React.FC<Props> = ({
               ) : engineType === 'hybrid' ? (
                 <>
                   <option value="fast">Fast (SF19 500k + Lc0 80n oracle)</option>
-                  <option value="balanced">Balanced ULTRA (SF19 2M + Lc0 80n oracle)</option>
-                  <option value="deep">Deep Forensic (SF19 6M + Lc0 180n oracle)</option>
+                  <option value="balanced">Balanced (SF19 2M + Lc0 80n)</option>
+                  <option value="deep">Deep (SF19 6M + Lc0 180n)</option>
                   <option value="ultra">Ultra (SF19 15M + Lc0 180n oracle)</option>
                 </>
               ) : (
                 <>
                   <option value="fast">Fast (~500k nodes, d18)</option>
-                  <option value="balanced">Balanced Chess.com+ (2M nodes, d22)</option>
-                  <option value="deep">Deep Forensic (6M nodes, d26)</option>
+                  <option value="balanced">Balanced (2M nodes, d22)</option>
+                  <option value="deep">Deep (6M nodes, d26)</option>
                   <option value="ultra">Ultra (15M nodes, d30)</option>
                 </>
               )}
@@ -403,7 +403,7 @@ export const ImportModal: React.FC<Props> = ({
                   <input type="file" accept=".pgn,.txt" onChange={(e) => e.target.files?.[0]?.text().then(setPgn)} hidden />
                 </label>
                 <button className="ghost-btn" onClick={() => setPgn(OPERA_GAME_PGN)}>
-                  <Sparkles size={14} /> Opera Game (!!)
+                  Opera Game
                 </button>
               </div>
               <button

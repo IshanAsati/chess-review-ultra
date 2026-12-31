@@ -17,7 +17,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   Swords,
   Trash2,
   Trophy,
@@ -1307,7 +1306,7 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
             </div>
             <div className="gameover-actions">
               <button className="primary-btn sm" onClick={() => onReviewGame(currentPgn)}>
-                <Sparkles size={13} /> Review This Game
+                <Search size={13} /> Review This Game
               </button>
               <button className="ghost-btn sm" onClick={() => startMatch(selectedBot)}>
                 <RotateCcw size={13} /> Rematch
@@ -1368,7 +1367,7 @@ export const BotsView: React.FC<Props> = ({ initialBotId, prefs, onReviewGame, o
         {!gameOver && sanMoves.length >= 2 && (
           <div className="bot-footer-cta">
             <button className="ghost-btn full-w" onClick={() => onReviewGame(currentPgn)}>
-              <Sparkles size={14} /> Review Game So Far
+              <Search size={14} /> Review Game So Far
             </button>
           </div>
         )}

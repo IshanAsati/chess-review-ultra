@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess } from 'chess.js';
-import { ArrowLeft, CheckCircle2, ExternalLink, Lightbulb, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ExternalLink, Lightbulb, RotateCcw, Star, Target } from 'lucide-react';
 import { ChessBoardView } from './ChessBoardView';
 import { PromotionModal } from './PromotionModal';
 import { analyzePositionBrowser } from '../engine/browserReview';
@@ -215,7 +215,7 @@ export const PracticeLessonsPanel: React.FC<Props> = ({ prefs, onToast }) => {
       <div className="endgames-browse">
         <div className="rep-header-bar">
           <div>
-            <h2><Sparkles size={19} className="brand-icon" /> Lichess Practice: Checkmates &amp; Tactics</h2>
+            <h2><Target size={19} className="brand-icon" /> Lichess Practice: Checkmates &amp; Tactics</h2>
             <p className="muted-sub">
               Official <code>lichess.org/practice</code> curriculum (Checkmate Patterns I–IV, Pin, Skewer, Fork, Discovered, Double Check, Overloaded, Zwischenzug, Zugzwang, Interference, Greek Gift) · <strong>{doneCount}/{lessons.length}</strong> mastered
             </p>

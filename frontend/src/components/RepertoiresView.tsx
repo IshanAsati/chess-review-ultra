@@ -17,7 +17,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   Target,
   Trash2,
   Upload,
@@ -1190,7 +1189,7 @@ export const RepertoiresView: React.FC<Props> = ({ prefs, onToast }) => {
                   <div className="rep-card-actions">
                     {st.total === 0 && isCustom && /^[A-E]\d{2}$/i.test(rep.eco) ? (
                       <button className="primary-btn sm" onClick={() => handleAutoFillEcoRep(rep)}>
-                        <Sparkles size={13} /> Fill ECO Lines
+                        <Database size={13} /> Fill ECO Lines
                       </button>
                     ) : (
                       <button className="primary-btn sm" onClick={() => startTrainingMode(rep, 'review')}>
@@ -1221,7 +1220,7 @@ export const RepertoiresView: React.FC<Props> = ({ prefs, onToast }) => {
         {filteredEco.length > 0 && (
           <div className="eco-search-results">
             <div className="section-title">
-              <Sparkles size={12} /> Lichess ECO Opening Database ({filteredEco.length} matches)
+              <Database size={12} /> Lichess ECO Opening Database ({filteredEco.length} matches)
             </div>
             <div className="eco-list">
               {filteredEco.map((e) => (
@@ -1539,7 +1538,7 @@ export const RepertoiresView: React.FC<Props> = ({ prefs, onToast }) => {
                 <div className="row-btns wrap">
                   {/^[A-E]\d{2}$/i.test(selectedRep.eco) && (
                     <button className="primary-btn sm" onClick={() => handleAutoFillEcoRep(selectedRep)}>
-                      <Sparkles size={13} /> Auto-Fill Lichess ECO Lines
+                      <Database size={13} /> Auto-Fill Lichess ECO Lines
                     </button>
                   )}
                   <button className="ghost-btn sm" onClick={() => startTrainingMode(selectedRep, 'explore', activeChapter?.id)}>
