@@ -259,8 +259,8 @@ export const ChessBoardView: React.FC<Props> = ({
         <div
           className="board-move-badge-wrap"
           style={{
-            left: `${badgePos.left}%`,
-            top: `${badgePos.top}%`,
+            left: `clamp(15px, ${badgePos.left}%, calc(100% - 15px))`,
+            top: `clamp(15px, ${badgePos.top}%, calc(100% - 15px))`,
           }}
           title={badgeMeta.label}
         >

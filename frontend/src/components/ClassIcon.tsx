@@ -35,19 +35,16 @@ function renderGlyph(cls: MoveClass): React.ReactNode {
   switch (cls) {
     case 'genius':
       return (
-        <text
-          x="12"
-          y="16.3"
-          textAnchor="middle"
-          fill="#fff"
-          fontSize="11.2"
-          fontWeight="900"
-          fontStyle="italic"
-          fontFamily="'Inter', system-ui, sans-serif"
-          letterSpacing="-0.9"
-        >
-          !!!
-        </text>
+        <g fill="#fff" transform="translate(12 12) skewX(-8) translate(-12 -12)">
+          {[7.0, 12.0, 17.0].map((x) => (
+            <g key={x}>
+              <path
+                d={`M${x - 1.2} 7.05a1.2 1.2 0 0 1 2.4 0l-.42 6.15a.78.78 0 0 1-1.56 0z`}
+              />
+              <circle cx={x} cy={16.9} r={1.22} />
+            </g>
+          ))}
+        </g>
       );
     case 'brilliant':
       return (

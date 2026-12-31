@@ -967,6 +967,12 @@ export function HumanReviewView({
     return null;
   }, [recall, selectedReport, selectedPly, parsedPreview]);
 
+  const boardBadge: { square: string; cls: MoveClass } | null = useMemo(() => {
+    const report = recall ? (recall.state === 'question' ? null : recall.report) : selectedReport;
+    if (!report) return null;
+    return { square: report.played.to, cls: HR_TO_MOVE_CLASS[report.classification] };
+  }, [recall, selectedReport]);
+
   const epForWhite = useMemo(() => {
     const whiteEP = (report: PlyReport, sideEP: number) => (report.color === 'w' ? sideEP : 1 - sideEP);
     if (recall) {
@@ -1172,6 +1178,7 @@ export function HumanReviewView({
             orientation={boardOrientation}
             theme={prefs.theme}
             lastMove={boardLastMove}
+            badge={boardBadge}
             showArrows={false}
             interactive={recall?.state === 'question'}
             playerColor={playerColor === 'w' ? 'white' : 'black'}
