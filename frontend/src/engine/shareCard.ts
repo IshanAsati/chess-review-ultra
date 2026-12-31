@@ -4,7 +4,46 @@
 import { Chess } from 'chess.js';
 import cburnettCss from 'chessground/assets/chessground.cburnett.css?raw';
 
-export type ShareCardTheme = 'obsidian' | 'ivory';
+export type ShareCardTheme = 'obsidian' | 'ivory' | 'pride';
+
+const PRIDE_SPECTRUM = ['#e40303', '#ff8c00', '#ffed00', '#008026', '#24408e', '#732982'];
+const PROGRESS_CHEVRONS = ['#5bcefa', '#f5a9b8', '#ffffff', '#613915', '#000000'];
+
+function drawProgressPrideFlag(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  ctx.save();
+  roundRect(ctx, x, y, w, h, 4);
+  ctx.clip();
+  const sh = h / PRIDE_SPECTRUM.length;
+  PRIDE_SPECTRUM.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y + i * sh, w, sh + 0.6);
+  });
+  // Inclusive chevron stripes (trans + BIPOC)
+  PROGRESS_CHEVRONS.forEach((col, i) => {
+    const reach = w * (0.48 - i * 0.068);
+    const base = h * (i * 0.075);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x - 1, y - 1 + base * 0.5);
+    ctx.lineTo(x + reach, y + h / 2);
+    ctx.lineTo(x - 1, y + h + 1 - base * 0.5);
+    ctx.closePath();
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function makePrideGradient(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0.0, '#e40303');
+  g.addColorStop(0.18, '#ff8c00');
+  g.addColorStop(0.34, '#ffed00');
+  g.addColorStop(0.52, '#00c853');
+  g.addColorStop(0.68, '#5bcefa');
+  g.addColorStop(0.84, '#7b5cff');
+  g.addColorStop(1.0, '#f582b8');
+  return g;
+}
 
 export interface ShareCardInput {
   fenAfter: string;
@@ -161,28 +200,11 @@ export async function renderShareCardCanvas(
   if (!ctx) return;
 
   const isGenius = input.cls === 'genius';
+  const isPride = input.theme === 'pride';
   const theme = input.theme ?? 'obsidian';
   const p =
-    theme === 'obsidian'
+    theme === 'ivory'
       ? {
-          bg: '#11100f',
-          panel: '#1a1816',
-          border: '#322f2a',
-          borderStrong: isGenius ? 'rgba(168,100,255,0.52)' : 'rgba(38,208,200,0.48)',
-          text: '#f5f1e9',
-          muted: '#a8a092',
-          dim: '#7a7367',
-          brand: '#dcb360',
-          accent: isGenius ? '#a864ff' : '#26d0c8',
-          accentSolid: isGenius ? '#7c3aed' : '#0f9b94',
-          lightSq: '#b9c2c9',
-          darkSq: '#5d6e7b',
-          hlFrom: isGenius ? 'rgba(168,100,255,0.28)' : 'rgba(38,208,200,0.26)',
-          hlTo: isGenius ? 'rgba(168,100,255,0.46)' : 'rgba(38,208,200,0.42)',
-          coordLight: '#495863',
-          coordDark: '#cfd6dc',
-        }
-      : {
           bg: '#f4efe6',
           panel: '#fbf8f2',
           border: '#d6cebf',
@@ -199,6 +221,43 @@ export async function renderShareCardCanvas(
           hlTo: isGenius ? 'rgba(124,58,237,0.38)' : 'rgba(13,140,134,0.36)',
           coordLight: '#5a6b54',
           coordDark: '#efeadd',
+        }
+      : theme === 'pride'
+      ? {
+          bg: '#120f1c',
+          panel: '#191426',
+          border: '#3b3154',
+          borderStrong: '#5bcefa',
+          text: '#fff9fc',
+          muted: '#cbbcd9',
+          dim: '#9a89ae',
+          brand: '#ffed00',
+          accent: '#f5a9b8',
+          accentSolid: isGenius ? '#7c3aed' : '#0f9b94',
+          lightSq: '#d8d0e8',
+          darkSq: '#5d4a82',
+          hlFrom: 'rgba(91,206,250,0.36)',
+          hlTo: 'rgba(245,169,184,0.52)',
+          coordLight: '#49386b',
+          coordDark: '#e9e2f5',
+        }
+      : {
+          bg: '#11100f',
+          panel: '#1a1816',
+          border: '#322f2a',
+          borderStrong: isGenius ? 'rgba(168,100,255,0.52)' : 'rgba(38,208,200,0.48)',
+          text: '#f5f1e9',
+          muted: '#a8a092',
+          dim: '#7a7367',
+          brand: '#dcb360',
+          accent: isGenius ? '#a864ff' : '#26d0c8',
+          accentSolid: isGenius ? '#7c3aed' : '#0f9b94',
+          lightSq: '#b9c2c9',
+          darkSq: '#5d6e7b',
+          hlFrom: isGenius ? 'rgba(168,100,255,0.28)' : 'rgba(38,208,200,0.26)',
+          hlTo: isGenius ? 'rgba(168,100,255,0.46)' : 'rgba(38,208,200,0.42)',
+          coordLight: '#495863',
+          coordDark: '#cfd6dc',
         };
 
   const fontSans = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif";
@@ -210,25 +269,26 @@ export async function renderShareCardCanvas(
   roundRect(ctx, 28, 28, W - 56, H - 56, 28);
   ctx.fillStyle = p.panel;
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = p.border;
+  ctx.lineWidth = isPride ? 5 : 1.5;
+  ctx.strokeStyle = isPride ? makePrideGradient(ctx, 28, 28, W - 28, H - 28) : p.border;
   ctx.stroke();
 
   // Subtle corner accent ticks
-  ctx.strokeStyle = p.accent;
-  ctx.lineWidth = 3;
   const tick = 22;
-  const pad = 44;
-  ctx.beginPath();
-  // TL
-  ctx.moveTo(pad, pad + tick); ctx.lineTo(pad, pad); ctx.lineTo(pad + tick, pad);
-  // TR
-  ctx.moveTo(W - pad - tick, pad); ctx.lineTo(W - pad, pad); ctx.lineTo(W - pad, pad + tick);
-  // BL
-  ctx.moveTo(pad, H - pad - tick); ctx.lineTo(pad, H - pad); ctx.lineTo(pad + tick, H - pad);
-  // BR
-  ctx.moveTo(W - pad - tick, H - pad); ctx.lineTo(W - pad, H - pad); ctx.lineTo(W - pad, H - pad - tick);
-  ctx.stroke();
+  const pad = 46;
+  ctx.lineWidth = 3.5;
+  const drawTick = (pts: Array<[number, number]>, color: string) => {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]);
+    ctx.lineTo(pts[2][0], pts[2][1]);
+    ctx.stroke();
+  };
+  drawTick([[pad, pad + tick], [pad, pad], [pad + tick, pad]], isPride ? '#e40303' : p.accent);
+  drawTick([[W - pad - tick, pad], [W - pad, pad], [W - pad, pad + tick]], isPride ? '#ffed00' : p.accent);
+  drawTick([[pad, H - pad - tick], [pad, H - pad], [pad + tick, H - pad]], isPride ? '#5bcefa' : p.accent);
+  drawTick([[W - pad - tick, H - pad], [W - pad, H - pad], [W - pad, H - pad - tick]], isPride ? '#f582b8' : p.accent);
 
   // 2. Top brand bar
   const M = 84;
@@ -237,6 +297,9 @@ export async function renderShareCardCanvas(
   ctx.font = `700 22px ${fontSans}`;
   ctx.textBaseline = 'middle';
   ctx.fillText('CHESS ULTRA', M + 38, 77);
+  if (isPride) {
+    drawProgressPrideFlag(ctx, M + 200, 64, 38, 24);
+  }
 
   // Domain pill
   const domain = 'chessfor.smartfools.in';
@@ -251,25 +314,44 @@ export async function renderShareCardCanvas(
   ctx.fillStyle = p.muted;
   ctx.fillText(domain, W - M - domW + 14, 78);
 
-  // Thin divider
-  ctx.strokeStyle = p.border;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(M, 114);
-  ctx.lineTo(W - M, 114);
-  ctx.stroke();
+  // Divider (full Progress Pride ribbon on Pride theme!)
+  if (isPride) {
+    const barY = 111;
+    const fullW = W - M * 2;
+    ctx.save();
+    roundRect(ctx, M, barY, fullW, 6, 3);
+    ctx.clip();
+    const stripeCols = [...PRIDE_SPECTRUM, '#5bcefa', '#f5a9b8'];
+    const sw = fullW / stripeCols.length;
+    stripeCols.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(M + i * sw, barY, sw + 0.6, 6);
+    });
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = p.border;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(M, 114);
+    ctx.lineTo(W - M, 114);
+    ctx.stroke();
+  }
 
   // 3. Hero classification header
-  drawBadgeVector(ctx, M + 44, 186, 44, input.cls, null);
+  drawBadgeVector(ctx, M + 44, 186, 44, input.cls, isPride ? '#ffffff' : null);
 
-  const label = isGenius ? 'GENIUS MOVE' : 'BRILLIANT MOVE';
+  const label = isPride
+    ? `${isGenius ? 'GENIUS MOVE' : 'BRILLIANT MOVE'}  ·  PRIDE EDITION`
+    : isGenius
+    ? 'GENIUS MOVE'
+    : 'BRILLIANT MOVE';
   const tagline = isGenius
     ? "A sacrifice that's very hard to spot."
     : 'A strong sacrifice that pays off.';
   const moveStr = `${input.moveNumber}${input.color === 'white' ? '.' : '...'} ${input.san}`;
 
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = p.accent;
+  ctx.fillStyle = isPride ? makePrideGradient(ctx, M + 108, 140, M + 560, 160) : p.accent;
   ctx.font = `700 18px ${fontSans}`;
   ctx.fillText(label, M + 108, 158);
 
@@ -292,8 +374,8 @@ export async function renderShareCardCanvas(
   roundRect(ctx, bx - 6, by - 6, boardSize + 12, boardSize + 12, 18);
   ctx.fillStyle = p.bg;
   ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = p.borderStrong;
+  ctx.lineWidth = isPride ? 5 : 2;
+  ctx.strokeStyle = isPride ? makePrideGradient(ctx, bx, by, bx + boardSize, by + boardSize) : p.borderStrong;
   ctx.stroke();
 
   ctx.save();
@@ -345,9 +427,9 @@ export async function renderShareCardCanvas(
     const x2 = bx + (toC[0] + 0.5) * sqSize;
     const y2 = by + (toC[1] + 0.5) * sqSize;
     ctx.save();
-    ctx.strokeStyle = p.accent;
-    ctx.globalAlpha = 0.65;
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = isPride ? makePrideGradient(ctx, x1, y1, x2, y2) : p.accent;
+    ctx.globalAlpha = isPride ? 0.9 : 0.65;
+    ctx.lineWidth = isPride ? 9 : 7;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(x1, y1);

@@ -2449,13 +2449,14 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 }
 
 @keyframes rainbowCycle {
-  0%   { --accent: #ff7385; --accent-hover: #ff8f9d; --accent-soft: rgba(255, 115, 133, 0.18); }
-  17%  { --accent: #ffb357; --accent-hover: #ffc47a; --accent-soft: rgba(255, 179, 87, 0.18); }
-  33%  { --accent: #ffe066; --accent-hover: #ffe98f; --accent-soft: rgba(255, 224, 102, 0.18); }
-  50%  { --accent: #6be68a; --accent-hover: #8ceda4; --accent-soft: rgba(107, 230, 138, 0.18); }
-  67%  { --accent: #56d9d1; --accent-hover: #7ee4dd; --accent-soft: rgba(86, 217, 209, 0.18); }
-  83%  { --accent: #7aa6ff; --accent-hover: #99bcff; --accent-soft: rgba(122, 166, 255, 0.18); }
-  100% { --accent: #cf85ff; --accent-hover: #dda6ff; --accent-soft: rgba(207, 133, 255, 0.18); }
+  0%   { --accent: #ff4558; --accent-hover: #ff6978; --accent-soft: rgba(228, 3, 3, 0.2); }
+  14%  { --accent: #ff9924; --accent-hover: #ffaf52; --accent-soft: rgba(255, 140, 0, 0.2); }
+  28%  { --accent: #ffed4a; --accent-hover: #fff380; --accent-soft: rgba(255, 237, 0, 0.18); }
+  42%  { --accent: #22c55e; --accent-hover: #4ade80; --accent-soft: rgba(0, 180, 75, 0.2); }
+  57%  { --accent: #5bcefa; --accent-hover: #87dcfb; --accent-soft: rgba(91, 206, 250, 0.22); }
+  71%  { --accent: #6384ff; --accent-hover: #89a2ff; --accent-soft: rgba(36, 64, 142, 0.28); }
+  85%  { --accent: #b866ff; --accent-hover: #cb8eff; --accent-soft: rgba(115, 41, 130, 0.26); }
+  100% { --accent: #f5a9b8; --accent-hover: #f9c4ce; --accent-soft: rgba(245, 169, 184, 0.22); }
 }
 
 @keyframes rainbowBarSlide {
@@ -2464,11 +2465,17 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 }
 
 :root[data-rainbow='1'] {
-  --accent: #7aa6ff;
-  --accent-hover: #99bcff;
+  --accent: #5bcefa;
+  --accent-hover: #87dcfb;
   --accent-ink: #141210;
-  --accent-soft: rgba(122, 166, 255, 0.18);
-  animation: rainbowCycle 8s linear infinite;
+  --accent-soft: rgba(91, 206, 250, 0.2);
+  --bg-main: #120f1a;
+  --bg-topbar: #171321;
+  --bg-panel: #1b1627;
+  --bg-card: #241d34;
+  --border: #382e4e;
+  --border-strong: #4e406d;
+  animation: rainbowCycle 10s linear infinite;
 }
 
 :root[data-rainbow='1'] .topbar {
@@ -2477,15 +2484,15 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 :root[data-rainbow='1'] .topbar::after {
   content: '';
   position: absolute;
-  left: 0; right: 0; bottom: 0; height: 2px;
-  background: linear-gradient(90deg, #ff7385, #ffb357, #ffe066, #6be68a, #56d9d1, #7aa6ff, #cf85ff, #ff7385);
+  left: 0; right: 0; bottom: 0; height: 3px;
+  background: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #00c853, #5bcefa, #24408e, #9b4dca, #f5a9b8, #ffffff, #613915, #e40303);
   background-size: 200% 100%;
-  animation: rainbowBarSlide 4s linear infinite;
+  animation: rainbowBarSlide 5s linear infinite;
   pointer-events: none;
 }
 
 :root[data-rainbow='1'] .studio-title {
-  background: linear-gradient(90deg, #ff7385, #ffe066, #6be68a, #56d9d1, #7aa6ff, #cf85ff);
+  background: linear-gradient(90deg, #ff5b5b, #ff9924, #ffed4a, #34d399, #5bcefa, #a864ff, #f5a9b8, #ff5b5b);
   background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2497,9 +2504,13 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 }
 
 :root[data-rainbow='1'] .progress-bar-fill {
-  background: linear-gradient(90deg, #ff7385, #ffe066, #6be68a, #56d9d1, #7aa6ff, #cf85ff);
+  background: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #00c853, #5bcefa, #732982, #f5a9b8, #e40303);
   background-size: 200% 100%;
   animation: rainbowBarSlide 3s linear infinite;
+}
+
+:root[data-rainbow='1'] .site-nav button.active {
+  box-shadow: inset 0 0 0 1px rgba(245, 169, 184, 0.35);
 }
 
 @media (max-width: 720px) {
@@ -2509,10 +2520,10 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
   :root[data-rainbow='1'] .site-nav::before {
     content: '';
     position: absolute;
-    left: 0; right: 0; top: 0; height: 2px;
-    background: linear-gradient(90deg, #ff7385, #ffb357, #ffe066, #6be68a, #56d9d1, #7aa6ff, #cf85ff, #ff7385);
+    left: 0; right: 0; top: 0; height: 3px;
+    background: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #00c853, #5bcefa, #24408e, #9b4dca, #f5a9b8, #ffffff, #613915, #e40303);
     background-size: 200% 100%;
-    animation: rainbowBarSlide 4s linear infinite;
+    animation: rainbowBarSlide 5s linear infinite;
     pointer-events: none;
   }
 }
@@ -3173,6 +3184,11 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 .share-theme-seg button.active {
   background: var(--accent);
   color: var(--accent-ink);
+}
+.share-theme-seg button.pride-active {
+  background: linear-gradient(90deg, #e40303, #ff8c00, #ffed00, #00c853, #5bcefa, #9b4dca, #f5a9b8);
+  color: #14101c;
+  font-weight: 800;
 }
 .share-card-actions {
   display: flex;

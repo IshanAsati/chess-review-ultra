@@ -120,6 +120,13 @@ export const ShareCardModal: React.FC<Props> = ({ open, card, onClose, onToast }
             >
               Ivory
             </button>
+            <button
+              type="button"
+              className={theme === 'pride' ? 'pride-active' : ''}
+              onClick={() => setTheme('pride')}
+            >
+              Pride
+            </button>
           </div>
           <div className="share-card-actions">
             <button type="button" className="ghost-btn sm" onClick={() => void handleCopy()}>
