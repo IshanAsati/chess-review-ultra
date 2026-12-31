@@ -20,6 +20,7 @@ import {
   Palette,
   Pause,
   Play,
+  Rainbow,
   RotateCcw,
   Settings2,
   Sparkles,
@@ -149,6 +150,7 @@ function loadPrefs(): UserPrefs {
       showArrowsDefault: saved.showArrowsDefault ?? true,
       arrowMode: saved.arrowMode ?? 'both',
       showTimeSpent: saved.showTimeSpent ?? true,
+      rainbowMode: saved.rainbowMode ?? false,
     };
   } catch {
     return {
@@ -161,6 +163,7 @@ function loadPrefs(): UserPrefs {
       showArrowsDefault: true,
       arrowMode: 'both',
       showTimeSpent: true,
+      rainbowMode: false,
     };
   }
 }
@@ -355,6 +358,16 @@ export function App() {
     updatePrefs({ muted: !prefs.muted });
     showToast(!prefs.muted ? 'Sounds muted' : 'Wooden sounds on');
   }, [prefs.muted, updatePrefs, showToast]);
+
+  const toggleRainbow = useCallback(() => {
+    const next = !prefs.rainbowMode;
+    updatePrefs({ rainbowMode: next });
+    showToast(next ? 'Rainbow mode on' : 'Rainbow mode off');
+  }, [prefs.rainbowMode, updatePrefs, showToast]);
+
+  useEffect(() => {
+    document.documentElement.dataset.rainbow = prefs.rainbowMode ? '1' : '0';
+  }, [prefs.rainbowMode]);
 
   const activeBranch = useMemo(
     () => (activeVarId ? variations.find((v) => v.id === activeVarId) || null : null),
@@ -1382,6 +1395,14 @@ export function App() {
               </select>
             </>
           )}
+          <button
+            className={`icon-pill-btn rainbow-toggle-btn ${prefs.rainbowMode ? 'active' : ''}`}
+            onClick={toggleRainbow}
+            aria-pressed={Boolean(prefs.rainbowMode)}
+            title={prefs.rainbowMode ? 'Turn off Rainbow Mode' : 'Turn on Rainbow Mode'}
+          >
+            <Rainbow size={14} />
+          </button>
           <button
             className="icon-pill-btn"
             onClick={() => updateTheme(THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length])}

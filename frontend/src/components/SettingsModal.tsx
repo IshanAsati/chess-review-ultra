@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Keyboard, Settings2, Volume2, VolumeX, X } from 'lucide-react';
+import { Keyboard, Rainbow, Settings2, Volume2, VolumeX, X } from 'lucide-react';
 import { BOARD_THEMES, type BoardTheme } from '../types';
 
 export type ReviewArrowMode = 'both' | 'coach' | 'best' | 'off';
@@ -14,6 +14,7 @@ export interface UserPrefs {
   showArrowsDefault: boolean;
   arrowMode?: ReviewArrowMode;
   showTimeSpent?: boolean;
+  rainbowMode?: boolean;
 }
 
 interface Props {
@@ -96,6 +97,18 @@ export const SettingsModal: React.FC<Props> = ({ open, onClose, prefs, onUpdate 
                 type="checkbox"
                 checked={!prefs.muted}
                 onChange={(e) => onUpdate({ muted: !e.target.checked })}
+              />
+            </label>
+
+            <label className="pref-toggle">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Rainbow size={14} />
+                Rainbow Mode
+              </span>
+              <input
+                type="checkbox"
+                checked={Boolean(prefs.rainbowMode)}
+                onChange={(e) => onUpdate({ rainbowMode: e.target.checked })}
               />
             </label>
 
