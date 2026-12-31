@@ -233,12 +233,16 @@ button, select, input, textarea { font-family: inherit; }
 .cg-wrap coords { font-weight: 700; font-size: 10.5px; opacity: 0.96; z-index: 2; pointer-events: none; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.14); }
 .cg-wrap coords.ranks { left: 3px; top: 2px; height: 100%; width: 14px; text-align: left; }
 .cg-wrap coords.ranks coord { transform: none; }
-.cg-wrap coords.files { bottom: 2px; left: 0; width: 100%; height: 13px; text-align: right; }
+.cg-wrap coords.files { bottom: 2px; left: 0; width: 100%; height: 13px; text-align: right; text-transform: lowercase; }
 .cg-wrap coords.files coord { padding-right: 4px; }
 .cg-wrap coords.ranks coord:nth-child(odd),
 .cg-wrap coords.files coord:nth-child(odd) { color: var(--sq-light, #ebecd0); }
 .cg-wrap coords.ranks coord:nth-child(even),
 .cg-wrap coords.files coord:nth-child(even) { color: var(--sq-dark, #739552); }
+.cg-wrap coords.ranks.black coord:nth-child(odd),
+.cg-wrap coords.files.black coord:nth-child(odd) { color: var(--sq-dark, #739552); }
+.cg-wrap coords.ranks.black coord:nth-child(even),
+.cg-wrap coords.files.black coord:nth-child(even) { color: var(--sq-light, #ebecd0); }
 
 /* Glossy vector SVG ClassIcon badges */
 .cls-svg-wrap {
@@ -1796,18 +1800,37 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
 .custom-bot-fields { display: flex; flex-direction: column; gap: 8px; }
 .custom-bot-fields input[type='range'] { width: 100%; accent-color: #dcb360; }
 
+.coord-hit-layer {
+  position: absolute; inset: 0; z-index: 22;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  pointer-events: none;
+}
+.coord-hit-layer.active {
+  pointer-events: auto; cursor: crosshair;
+}
+.coord-target-pill {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800;
+  color: var(--accent-ink); background: var(--accent);
+  padding: 2px 9px; border-radius: 999px;
+}
+.coord-miss-note {
+  font-size: 12px; color: #ff9c99; background: rgba(214, 90, 81, 0.14);
+  border: 1px solid rgba(214, 90, 81, 0.35); border-radius: 7px;
+  padding: 5px 10px; width: 100%; text-align: center;
+}
 .coord-target-overlay {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  pointer-events: none; font-size: clamp(56px, 9vw, 96px); font-weight: 900;
-  color: #ffffff; text-shadow: 0 6px 28px rgba(0, 0, 0, 0.85), 0 0 8px rgba(220, 179, 96, 0.55);
-  letter-spacing: -0.02em; user-select: none; z-index: 20;
+  pointer-events: none; font-size: clamp(48px, 7.5vw, 76px); font-weight: 900;
+  color: rgba(255, 255, 255, 0.88);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.72);
+  letter-spacing: -0.02em; user-select: none;
 }
 .coord-flash {
   position: absolute; width: 12.5%; height: 12.5%; pointer-events: none; z-index: 15;
-  border-radius: 4px; animation: coordFade 0.22s ease;
+  border-radius: 4px; animation: coordFade 0.26s ease;
 }
-.coord-flash.ok { background: rgba(220, 179, 96, 0.55); border: 2px solid #52d976; }
-.coord-flash.bad { background: rgba(202, 52, 49, 0.55); border: 2px solid #ff6b6b; }
+.coord-flash.ok { background: rgba(47, 179, 80, 0.48); border: 2px solid #2fb350; }
+.coord-flash.bad { background: rgba(214, 90, 81, 0.52); border: 2px solid #ff6b6b; }
 @keyframes coordFade { from { opacity: 1; } to { opacity: 0.25; } }
 
 /* =====================================================================
