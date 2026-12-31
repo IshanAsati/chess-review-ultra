@@ -17,6 +17,7 @@ import {
   FolderOpen,
   GitBranch,
   Home,
+  MessageSquare,
   Palette,
   Pause,
   Play,
@@ -79,6 +80,7 @@ import { SettingsModal, type UserPrefs } from './components/SettingsModal';
 
 // Lazy-loaded heavy routes & modals so the initial Home bundle stays small and fast.
 const BotsView = lazy(() => import('./components/BotsView').then((m) => ({ default: m.BotsView })));
+const CoachPlayView = lazy(() => import('./components/CoachPlayView').then((m) => ({ default: m.CoachPlayView })));
 const CommandPalette = lazy(() =>
   import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })),
 );
@@ -203,7 +205,7 @@ function loadPrefs(): UserPrefs {
 }
 
 export function App() {
-  const [activePage, setActivePage] = useState<'home' | 'bots' | 'review' | 'train'>('home');
+  const [activePage, setActivePage] = useState<'home' | 'coach' | 'bots' | 'review' | 'train'>('home');
   const [reviewMode, setReviewMode] = useState<'pro' | 'coach'>('pro');
   const [humanReviewMounted, setHumanReviewMounted] = useState(false);
   const [lastReviewedPgn, setLastReviewedPgn] = useState<string | null>(null);
@@ -1427,6 +1429,9 @@ export function App() {
             <button className={activePage === 'home' ? 'active' : ''} onClick={() => setActivePage('home')}>
               <Home size={13} /> Home
             </button>
+            <button className={activePage === 'coach' ? 'active' : ''} onClick={() => setActivePage('coach')}>
+              <MessageSquare size={13} /> Coach
+            </button>
             <button className={activePage === 'bots' ? 'active' : ''} onClick={() => setActivePage('bots')}>
               <Swords size={13} /> Bots
             </button>
@@ -1547,6 +1552,16 @@ export function App() {
           }}
           onOpenTrends={() => setTrendsOpen(true)}
         />
+      )}
+
+      {activePage === 'coach' && (
+        <Suspense fallback={<div className="route-fallback">Loading coach…</div>}>
+          <CoachPlayView
+            prefs={prefs}
+            onOpenReview={(pgn) => void startReview(pgn)}
+            onToast={showToast}
+          />
+        </Suspense>
       )}
 
       {activePage === 'train' && (
