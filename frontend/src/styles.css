@@ -30,6 +30,8 @@
 html, body, #root {
   margin: 0; padding: 0; height: 100%;
   background: var(--bg-main);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
   color: var(--text-main);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -44,7 +46,7 @@ button, select, input, textarea { font-family: inherit; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
 
-.app-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.app-shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
 
 /* Top bar — Cupertino translucent chrome */
 .topbar {
@@ -213,6 +215,7 @@ button, select, input, textarea { font-family: inherit; }
   position: relative; flex: 1 1 auto; min-width: 0;
   max-width: min(calc(100vh - 184px), 624px); aspect-ratio: 1 / 1;
   border-radius: 11px; overflow: hidden;
+  touch-action: none;
   box-shadow: 0 28px 68px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.095);
 }
 .chessground-host, .cg-wrap { width: 100%; height: 100%; }
@@ -575,11 +578,10 @@ kbd {
   display: flex; align-items: center; justify-content: center; z-index: 100; padding: 18px;
 }
 .modal-card {
-  width: min(690px, 100%); max-height: 88vh; background: rgba(22, 24, 30, 0.84);
-  backdrop-filter: blur(32px) saturate(190%); -webkit-backdrop-filter: blur(32px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: var(--radius-xl);
+  width: min(690px, 100%); max-height: 88vh; max-height: 88dvh; background: var(--bg-panel);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-xl);
   display: flex; flex-direction: column; overflow: hidden;
-  box-shadow: 0 36px 88px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-shadow: 0 36px 88px rgba(0, 0, 0, 0.68);
   animation: modalMaterialize 200ms var(--ease-fluid);
 }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 13px 18px; border-bottom: 1px solid var(--border); }
@@ -2128,6 +2130,147 @@ input[type='checkbox'] { accent-color: var(--accent); cursor: pointer; }
   transform: scale(0.97);
   transition: transform 90ms ease-out;
 }
+
+/* Mobile & Tablet Responsive Layout */
+@media (max-width: 960px) {
+  .workspace, .hr-workspace {
+    display: flex; flex-direction: column;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 10px 12px 28px; gap: 12px;
+  }
+  .workspace .board-column, .hr-workspace .board-column { flex: none; }
+  .workspace .sidebar, .hr-workspace .sidebar { flex: none; overflow: visible; }
+  .workspace .sidebar-scroll, .hr-workspace .sidebar-scroll { overflow: visible; }
+  .hr-setup-card { overflow: visible; flex: none; }
+  .train-side { max-height: none; overflow: visible; }
+  .board-and-eval, .player-strip, .controls-bar, .hr-board-header, .hr-legend-row {
+    max-width: min(100%, 560px);
+  }
+  .board-stage { max-width: min(calc(100% - 34px), 520px); }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    height: auto; flex-direction: column; align-items: stretch;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; gap: 7px;
+  }
+  .brand-and-nav {
+    width: 100%; flex-direction: column; align-items: stretch; gap: 7px;
+  }
+  .brand-btn { align-self: flex-start; }
+  .engine-pill { display: none; }
+  .site-nav {
+    width: 100%; display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 3px; gap: 2px;
+  }
+  .site-nav button {
+    justify-content: center; padding: 7px 4px; font-size: 11.5px; gap: 4px;
+  }
+  .topbar-controls {
+    width: 100%; justify-content: flex-start; gap: 5px;
+    overflow-x: auto; scrollbar-width: none; padding-bottom: 1px;
+  }
+  .topbar-controls::-webkit-scrollbar { display: none; }
+  .topbar-controls .icon-pill-btn { flex-shrink: 0; width: 32px; height: 32px; }
+  .topbar-controls .compact-select { flex-shrink: 0; padding: 5px 8px; font-size: 11px; }
+  .topbar-controls .primary-btn {
+    margin-left: auto; flex-shrink: 0; padding: 6px 12px; font-size: 11.5px; height: 32px;
+  }
+
+  /* Home Studio Split */
+  .home-studio-inner {
+    padding: 16px 14px calc(32px + env(safe-area-inset-bottom, 0px)); gap: 22px;
+  }
+  .studio-hero { grid-template-columns: 1fr; gap: 20px; }
+  .studio-title { font-size: clamp(32px, 9.5vw, 44px); gap: 6px; }
+  .studio-tagline { font-size: 18px; }
+  .studio-desc { font-size: 13.5px; }
+  .studio-actions { width: 100%; }
+  .studio-actions .primary-btn.lg, .studio-actions .ghost-btn.lg {
+    flex: 1 1 auto; padding: 11px 14px; font-size: 13.5px;
+  }
+  .studio-links { padding-top: 14px; max-width: 100%; }
+  .studio-board-frame { max-width: 100%; }
+  .studio-shelf { grid-template-columns: 1fr; gap: 20px; padding-top: 18px; }
+
+  /* Review, Coach Mode & Bot Match */
+  .workspace, .hr-workspace {
+    padding: 8px 8px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 10px;
+  }
+  .player-strip, .controls-bar, .hr-legend-row { padding-left: 0; max-width: 100%; }
+  .hr-board-header { max-width: 100%; flex-wrap: wrap; gap: 6px; }
+  .board-and-eval { max-width: 100%; gap: 5px; }
+  .eval-bar { width: 24px; flex: 0 0 24px; border-radius: 7px; }
+  .eval-bar-label { font-size: 7.5px; }
+  .hr-eval-col { flex: 0 0 24px; }
+  .board-stage { max-width: calc(100% - 29px); border-radius: 8px; }
+  .controls-bar { flex-wrap: wrap; justify-content: center; gap: 5px; }
+  .ctrl-spacer { display: none; }
+  .ctrl-btn { width: 38px; height: 34px; }
+  .hr-layer-chips { flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .hr-layer-chip { padding: 5px 9px; font-size: 11px; }
+  .verdict-gr-row, .verdict-row { grid-template-columns: 1fr 64px 64px; }
+  .live-opening-pill { max-width: 165px; }
+  .welcome-card { padding: 20px 16px; }
+  .hr-setup-card { padding: 14px; }
+  .hr-answer-grid { grid-template-columns: 1fr; }
+  .hr-phase-chips, .hr-metric-grid { gap: 5px; }
+
+  /* Bots Lobby */
+  .bots-lobby {
+    padding: 14px 12px calc(28px + env(safe-area-inset-bottom, 0px)); gap: 12px;
+  }
+  .lobby-header { align-items: stretch; gap: 10px; }
+  .lobby-filters { width: 100%; }
+  .search-box { flex: 1 1 100%; }
+  .search-box input { width: 100%; }
+  .tier-pills {
+    width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+  }
+  .tier-pills::-webkit-scrollbar { display: none; }
+  .tier-pills button { flex-shrink: 0; }
+  .bots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .bot-card { padding: 10px; }
+  .bot-card-top { gap: 8px; }
+  .bot-avatar-svg { max-width: 44px; max-height: 44px; }
+  .bot-setup-card { padding: 16px 14px; }
+
+  /* Train Hub & Workspaces */
+  .train-subnav { padding: 8px 10px; gap: 8px; }
+  .train-tabs {
+    width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  }
+  .train-tabs::-webkit-scrollbar { display: none; }
+  .train-tab-btn { flex-shrink: 0; padding: 6px 10px; font-size: 12px; }
+  .train-section { padding: 14px 12px calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .train-workspace {
+    padding: 8px 8px calc(24px + env(safe-area-inset-bottom, 0px)); gap: 10px;
+  }
+  .rep-grid { grid-template-columns: 1fr; }
+  .motif-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fsrs-dashboard-card { grid-template-columns: 1fr; padding: 12px; }
+
+  /* Modals */
+  .modal-backdrop { padding: 10px; align-items: flex-end; }
+  .modal-card { width: 100%; max-height: 92dvh; border-radius: 16px; }
+  .options-grid { grid-template-columns: 1fr; gap: 8px; padding: 10px 14px; }
+  .options-grid .checkbox-opt { padding-top: 4px; }
+  .row-2 { grid-template-columns: 1fr; }
+  .chesscom-search-row { flex-direction: column; }
+  .promo-btn { width: 58px; height: 68px; }
+}
+
+@media (max-width: 440px) {
+  .player-info { font-size: 12px; gap: 5px; }
+  .captured-strip { display: none; }
+  .acc-pill { font-size: 18px; padding: 4px 10px; }
+}
+
+@media (max-width: 359px) {
+  .bots-grid { grid-template-columns: 1fr; }
+  .motif-grid { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .topbar { background: #191715; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom-color: rgba(255, 255, 255, 0.24); }
   .sidebar, .studio-board-frame, .studio-shelf-card, .bot-setup-card, .rep-card, .fsrs-dashboard-card, .engine-arena-card, .modal-card, .hr-health-pop {
