@@ -6,6 +6,7 @@ import {
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  Download,
   FlipVertical2,
   FolderOpen,
   Link2,
@@ -29,6 +30,16 @@ import {
 } from '../humanReview/analyzer';
 import { enhanceCoachText } from '../humanReview/factPacket';
 import { runHealthCheck } from '../humanReview/healthCheck';
+import {
+  MAIA3_MODEL_ORDER,
+  MAIA3_MODELS,
+  type Maia3ModelId,
+} from '../humanReview/maia3';
+import {
+  HumanPolicyClient,
+  type PolicyDownloadProgress,
+  type PolicyStatus,
+} from '../humanReview/policyClient';
 import { MOTIF_LABELS } from '../humanReview/motifExtractor';
 import { applyOverlayToggles, buildOverlayModel, type OverlayToggles } from '../humanReview/visualOverlays';
 import type { FactPacket, MoveClassification, PlyReport, PolicySource } from '../humanReview/types';
@@ -310,9 +321,11 @@ function HrEvalGraph({
 
 function HealthPill({
   health,
+  policyStatus,
   onRecheck,
 }: {
   health: HealthState;
+  policyStatus: PolicyStatus | null;
   onRecheck: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -391,21 +404,28 @@ function HealthPill({
             <span className="hr-health-label">Human Policy</span>
             <span className="hr-health-val">
               <span className={`hr-dot ${policyTone}`} />
-              {providerLabel}
+              {policyStatus?.provider === 'webgpu' || policyStatus?.provider === 'wasm'
+                ? `${MAIA3_MODELS[policyStatus.modelId].shortLabel} · ${policyStatus.provider === 'webgpu' ? 'WebGPU' : 'WASM'}`
+                : providerLabel}
             </span>
           </div>
           <div className="hr-health-row">
             <span className="hr-health-label">Runtime mode</span>
             <span className="hr-health-val">
-              <span className="hr-dot ok" />
+              <span className={`hr-dot ok`} />
               {health.crossOriginIsolated ? 'Isolated' : 'Standard'}
             </span>
           </div>
           {health.policyProvider === 'heuristic-fallback' && (
             <div className="hr-health-note teal">
-              Using the fast heuristic policy fallback — practical-best suggestions stay approximate.
+              {policyStatus?.cached
+                ? 'Loading cached Maia-3 weights.'
+                : `Download ${MAIA3_MODELS[policyStatus?.modelId ?? '79m-history'].shortLabel} in Setup for real human-move probabilities.`}
             </div>
           )}
+          <div className="hr-health-note" style={{ fontSize: 10, opacity: 0.72 }}>
+            Weights: Maia-3 (CSSLab, AGPL-3.0) via bqrio/maia3-onnx.
+          </div>
           <button className="ghost-btn sm" onClick={onRecheck} disabled={health.checking}>
             {health.checking ? 'Checking...' : 'Re-check'}
           </button>
@@ -466,6 +486,31 @@ export function HumanReviewView({
     policyProvider: null,
     checking: false,
   });
+  const [policyStatus, setPolicyStatus] = useState<PolicyStatus | null>(null);
+  const [maiaProgress, setMaiaProgress] = useState<PolicyDownloadProgress | null>(null);
+  const policyClientRef = useRef<HumanPolicyClient | null>(null);
+
+  useEffect(() => {
+    const client = new HumanPolicyClient();
+    policyClientRef.current = client;
+    setPolicyStatus(client.getStatus());
+    const unsubStatus = client.onStatus((st) => {
+      if (!aliveRef.current) return;
+      setPolicyStatus(st);
+      setHealth((prev) => ({ ...prev, policyProvider: st.provider }));
+    });
+    const unsubProg = client.onProgress((prog) => {
+      if (!aliveRef.current) return;
+      setMaiaProgress(prog);
+    });
+    void client.init(6000);
+    return () => {
+      unsubStatus();
+      unsubProg();
+      client.dispose();
+      policyClientRef.current = null;
+    };
+  }, []);
 
   const abortRef = useRef<AbortController | null>(null);
   const aliveRef = useRef(true);
@@ -590,6 +635,7 @@ export function HumanReviewView({
         // fallback cleanly to analyzer's minimal built-in opening check
       }
 
+      const sharedPolicy = policyClientRef.current;
       const analysis = await analyzeGame({
         pgn,
         playerColor,
@@ -597,6 +643,16 @@ export function HumanReviewView({
         bookFlags,
         openings,
         signal: controller.signal,
+        policyFactory: sharedPolicy
+          ? () => ({
+              init: () => sharedPolicy.init(15000),
+              policy: (fen, elo, legalMoves, historyFens) =>
+                sharedPolicy.policy(fen, elo, legalMoves, historyFens),
+              onStatus: (listener) => sharedPolicy.onStatus(listener),
+              // Keep the warm Maia-3 WebGPU/WASM session alive across reviews.
+              dispose: () => {},
+            })
+          : undefined,
         onPly: (report) => {
           pushReport(report);
         },
@@ -1229,7 +1285,7 @@ export function HumanReviewView({
                     <ClassIcon key={c} cls={c} size="md" />
                   ))}
                 </div>
-                <HealthPill health={health} onRecheck={() => void runHealth()} />
+                <HealthPill health={health} policyStatus={policyStatus} onRecheck={() => void runHealth()} />
               </div>
               <div>
                 <h1 className="hr-setup-title">Coach Mode</h1>
@@ -1433,6 +1489,75 @@ export function HumanReviewView({
                     Review {COLOR_NAMES[color]}
                   </button>
                 ))}
+              </div>
+              <div className="maia3-card">
+                <div className="maia3-head">
+                  <span>Human Policy Model</span>
+                  <span className="maia3-badge">
+                    {policyStatus?.provider === 'webgpu'
+                      ? `${MAIA3_MODELS[policyStatus.modelId].shortLabel} · WebGPU`
+                      : policyStatus?.provider === 'wasm'
+                        ? `${MAIA3_MODELS[policyStatus.modelId].shortLabel} · WASM`
+                        : policyStatus?.loading
+                          ? 'Loading…'
+                          : policyStatus?.cached
+                            ? 'Cached'
+                            : 'Not downloaded'}
+                  </span>
+                </div>
+                <select
+                  className="maia3-select"
+                  value={policyStatus?.modelId ?? '79m-history'}
+                  onChange={(e) => {
+                    const id = e.target.value as Maia3ModelId;
+                    policyClientRef.current?.setModel(id, false);
+                  }}
+                  disabled={Boolean(policyStatus?.loading)}
+                  aria-label="Maia-3 model size"
+                >
+                  {MAIA3_MODEL_ORDER.map((id) => (
+                    <option key={id} value={id}>
+                      {MAIA3_MODELS[id].label} ({MAIA3_MODELS[id].sizeLabel})
+                    </option>
+                  ))}
+                </select>
+                <div className="maia3-desc">
+                  {MAIA3_MODELS[policyStatus?.modelId ?? '79m-history'].description}
+                </div>
+                {maiaProgress && (
+                  <div className="maia3-prog">
+                    <div className="maia3-prog-label">
+                      {maiaProgress.stage === 'compiling'
+                        ? 'Compiling model session…'
+                        : `Downloading ${Math.min(100, Math.round((maiaProgress.loaded / Math.max(1, maiaProgress.total)) * 100))}% (${(maiaProgress.loaded / 1_048_576).toFixed(1)} / ${(maiaProgress.total / 1_048_576).toFixed(0)} MB)`}
+                    </div>
+                    <div className="progress-bar-track" style={{ margin: 0 }}>
+                      <div
+                        className="progress-bar-fill"
+                        style={{
+                          width: `${
+                            maiaProgress.stage === 'compiling'
+                              ? 100
+                              : Math.min(100, Math.round((maiaProgress.loaded / Math.max(1, maiaProgress.total)) * 100))
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+                {policyStatus?.error && (
+                  <div className="error-banner" style={{ fontSize: 11 }}>{policyStatus.error}</div>
+                )}
+                {(!policyStatus || (policyStatus.provider === 'heuristic-fallback' && !policyStatus.loading)) && (
+                  <button
+                    type="button"
+                    className="ghost-btn sm"
+                    style={{ alignSelf: 'flex-start' }}
+                    onClick={() => policyClientRef.current?.preloadModel(policyStatus?.modelId)}
+                  >
+                    <Download size={12} /> Download {MAIA3_MODELS[policyStatus?.modelId ?? '79m-history'].shortLabel} ({MAIA3_MODELS[policyStatus?.modelId ?? '79m-history'].sizeLabel}, cached once)
+                  </button>
+                )}
               </div>
               {error && analysisState === 'error' && (
                 <div className="error-banner" role="alert">
@@ -1642,7 +1767,7 @@ export function HumanReviewView({
                   Analysis
                 </button>
               </div>
-              <HealthPill health={health} onRecheck={() => void runHealth()} />
+              <HealthPill health={health} policyStatus={policyStatus} onRecheck={() => void runHealth()} />
             </div>
 
             <div className="sidebar-scroll">

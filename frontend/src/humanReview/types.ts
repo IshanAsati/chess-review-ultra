@@ -74,6 +74,8 @@ export type PolicySource = 'webgpu' | 'wasm' | 'heuristic-fallback' | 'none';
 export interface PolicyResult {
   probabilities: Record<string, number>;
   source: PolicySource;
+  modelLabel?: string;
+  wdl?: { loss: number; draw: number; win: number };
 }
 
 export interface FactPacket {
